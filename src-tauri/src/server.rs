@@ -1,7 +1,7 @@
 //! Webserver im lokalen Netz: Steuerseite, Anzeige und Live-Verbindung.
 
 use crate::{
-    capture, designs, overlay,
+    capture, designs, host, overlay,
     show::{Command, Show},
     store::{Access, Store},
 };
@@ -31,7 +31,7 @@ use tokio::{net::TcpListener, sync::watch};
 const PORTS: std::ops::Range<u16> = 8480..8490;
 const COOKIE: &str = "gso";
 const MAX_TRIES: u32 = 5;
-const LOCK: Duration = Duration::from_secs(60);
+const LOCK: Duration = Duration::from_secs(5);
 
 #[derive(rust_embed::RustEmbed)]
 #[folder = "../web"]
@@ -75,6 +75,11 @@ impl Hub {
         if let Err(error) = self.store.save(&show, &access) {
             eprintln!("Speichern fehlgeschlagen: {error}");
         }
+    }
+
+    /// Öffnet die Steuerseite im Browser dieses PCs.
+    pub fn open_control(&self) -> std::io::Result<()> {
+        std::process::Command::new("explorer").arg(format!("http://localhost:{}/", self.port)).spawn().map(drop)
     }
 
     /// Prüft eine PIN. Nach fünf Fehlversuchen ist das Gerät kurz gesperrt.
@@ -145,6 +150,7 @@ pub async fn start(app: AppHandle) -> std::io::Result<Arc<Hub>> {
         .route("/api/host/qr", get(host_qr))
         .route("/api/host/pin", post(host_pin))
         .route("/api/host/open", post(host_open))
+        .route("/api/host/close", post(host_close))
         .layer(middleware::from_fn_with_state(hub.clone(), guard))
         .with_state(hub.clone())
         .into_make_service_with_connect_info::<SocketAddr>();
@@ -392,9 +398,13 @@ async fn host_pin(State(hub): Shared, Json(new): Json<NewPin>) -> StatusCode {
     StatusCode::NO_CONTENT
 }
 
+async fn host_close(State(hub): Shared) {
+    host::hide(&hub.app);
+}
+
 async fn host_open(State(hub): Shared) -> StatusCode {
-    match std::process::Command::new("explorer").arg(format!("http://localhost:{}/", hub.port)).spawn() {
-        Ok(_) => StatusCode::NO_CONTENT,
+    match hub.open_control() {
+        Ok(()) => StatusCode::NO_CONTENT,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }

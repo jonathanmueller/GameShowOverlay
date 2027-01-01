@@ -4,8 +4,10 @@
 <title>GameShowOverlay</title>
 <link rel="stylesheet" href="/web/base.css">
 <style>
-  body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 14px; padding: 22px; user-select: none; }
-  #qr { width: 264px; height: 264px; border-radius: 16px; background: #fff; }
+  /* So rundet Windows 11 das Feld selbst. */
+  #qr, #pin, button { border-radius: 8px; }
+  body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; background: var(--card); }
+  #qr { width: 256px; height: 256px; background: #fff; }
   #address { display: grid; gap: 6px; justify-items: center; }
   #address button { min-height: 34px; background: none; border: 0; color: var(--dim); font-weight: 400; }
   #address button[aria-pressed=true] { color: var(--text); font-weight: 700; font-size: 19px; }
@@ -49,7 +51,9 @@ $("#change").onsubmit = async e => {
   load();
 };
 $("#open").onclick = () => fetch("/api/host/open", { method: "POST" });
-addEventListener("focus", () => { if ($("#save").hidden) load(); });
+// Mit jedem Öffnen frisch: das Netz kann gewechselt haben, eine angefangene PIN gilt nicht.
+addEventListener("focus", load);
+addEventListener("keydown", e => { if (e.key === "Escape") fetch("/api/host/close", { method: "POST" }); });
 load();
 </script>
 </html>
