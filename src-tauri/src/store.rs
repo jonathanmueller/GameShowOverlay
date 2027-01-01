@@ -1,6 +1,6 @@
 //! Ein einziger Stand, automatisch gespeichert in %APPDATA%\GameShowOverlay\stand.json.
 
-use crate::show::Show;
+use crate::{screens::Choice, show::Show};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{fs, io, path::PathBuf, time::Instant};
@@ -27,6 +27,8 @@ impl Access {
 struct Saved {
     show: Show,
     access: Access,
+    #[serde(default)]
+    screen: Option<Choice>,
 }
 
 pub struct Store {
@@ -41,20 +43,20 @@ impl Store {
         Self { file: dir.join("stand.json") }
     }
 
-    pub fn load(&self) -> (Show, Access) {
-        let Ok(text) = fs::read_to_string(&self.file) else { return (Show::default(), Access::random()) };
+    pub fn load(&self) -> (Show, Access, Option<Choice>) {
+        let Ok(text) = fs::read_to_string(&self.file) else { return (Show::default(), Access::random(), None) };
         match serde_json::from_str::<Saved>(&text) {
-            Ok(saved) => (saved.show, saved.access),
+            Ok(saved) => (saved.show, saved.access, saved.screen),
             Err(_) => {
                 // Unlesbare Datei aufheben statt überschreiben.
                 let _ = fs::rename(&self.file, self.file.with_extension("defekt.json"));
-                (Show::default(), Access::random())
+                (Show::default(), Access::random(), None)
             }
         }
     }
 
-    pub fn save(&self, show: &Show, access: &Access) -> io::Result<()> {
-        let text = serde_json::to_string_pretty(&json!({ "show": show.saved(Instant::now()), "access": access }))?;
+    pub fn save(&self, show: &Show, access: &Access, screen: &Option<Choice>) -> io::Result<()> {
+        let text = serde_json::to_string_pretty(&json!({ "show": show.saved(Instant::now()), "access": access, "screen": screen }))?;
         if let Some(dir) = self.file.parent() {
             fs::create_dir_all(dir)?;
         }

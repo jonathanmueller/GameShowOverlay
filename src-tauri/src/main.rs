@@ -4,6 +4,7 @@ mod capture;
 mod designs;
 mod host;
 mod overlay;
+mod screens;
 mod server;
 mod show;
 mod store;
@@ -27,12 +28,11 @@ fn main() {
             let handle = app.handle().clone();
             let hub = tauri::async_runtime::block_on(server::start(handle.clone()))?;
             let port = hub.port;
-            app.manage(hub);
+            app.manage(hub.clone());
 
-            let monitors = handle.available_monitors()?;
-            let primary = handle.primary_monitor()?.map(|m| *m.position());
-            let monitor = monitors.iter().find(|m| Some(*m.position()) != primary).or(monitors.first()).ok_or("kein Bildschirm")?;
-            overlay::open(&handle, &format!("http://127.0.0.1:{port}/overlay?show"), monitor)?;
+            let screen = hub.screen().ok_or("kein Bildschirm")?;
+            let window = overlay::open(&handle, &format!("http://127.0.0.1:{port}/overlay?show"), &screen)?;
+            tauri::async_runtime::spawn(overlay::follow(window, hub));
             host::open(&handle, port)?;
             Ok(())
         })

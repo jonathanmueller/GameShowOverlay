@@ -2,6 +2,7 @@
 
 use crate::{
     capture, designs, host, overlay,
+    screens::{self, Choice, Screen},
     show::{Command, Show},
     store::{Access, Store},
 };
@@ -46,6 +47,8 @@ pub struct Hub {
     run: String,
     show: Mutex<Show>,
     access: Mutex<Access>,
+    /// Von Hand gewählter Bildschirm für die Anzeige.
+    screen: Mutex<Option<Choice>>,
     /// Zählt Änderungen hoch; alle Verbindungen und das Speichern hängen daran.
     rev: watch::Sender<u64>,
     tries: Mutex<HashMap<IpAddr, (u32, Instant)>>,
@@ -72,9 +75,23 @@ impl Hub {
 
     pub fn save(&self) {
         let (show, access) = (self.show.lock().unwrap().clone(), self.access.lock().unwrap().clone());
-        if let Err(error) = self.store.save(&show, &access) {
+        let screen = self.screen.lock().unwrap().clone();
+        if let Err(error) = self.store.save(&show, &access, &screen) {
             eprintln!("Speichern fehlgeschlagen: {error}");
         }
+    }
+
+    /// Auf diesem Bildschirm liegt die Anzeige.
+    pub fn screen(&self) -> Option<Screen> {
+        screens::target(&screens::all(), self.screen.lock().unwrap().as_ref()).cloned()
+    }
+
+    pub fn choose_screen(&self, screen: &Screen) {
+        *self.screen.lock().unwrap() = Some(Choice::from(screen));
+        if let Some(window) = self.app.get_webview_window(overlay::LABEL) {
+            let _ = overlay::place(&window, screen);
+        }
+        self.rev.send_modify(|n| *n += 1);
     }
 
     /// Öffnet die Steuerseite im Browser dieses PCs.
@@ -120,7 +137,7 @@ pub async fn start(app: AppHandle) -> std::io::Result<Arc<Hub>> {
     let (listener, port) = bound.expect("Port gefunden oder Fehler gemeldet");
 
     let store = Store::new();
-    let (show, access) = store.load();
+    let (show, access, screen) = store.load();
     let hub = Arc::new(Hub {
         app,
         store,
@@ -129,6 +146,7 @@ pub async fn start(app: AppHandle) -> std::io::Result<Arc<Hub>> {
         run: SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis().to_string(),
         show: Mutex::new(show),
         access: Mutex::new(access),
+        screen: Mutex::new(screen),
         rev: watch::channel(0).0,
         tries: Mutex::default(),
         shot: tokio::sync::Mutex::new(None),

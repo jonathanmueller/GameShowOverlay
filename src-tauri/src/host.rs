@@ -1,20 +1,21 @@
 //! Das Symbol neben der Uhr und darüber ein randloses Feld mit QR-Code und PIN. Es schließt sich,
 //! sobald man woanders hinklickt. Beendet wird über das Menü des Symbols.
 
-use crate::server::Hub;
+use crate::{screens, server::Hub};
 use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
-    menu::MenuBuilder,
+    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
+    menu::{CheckMenuItemBuilder, Menu, MenuBuilder, SubmenuBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::{Color, PageLoadEvent},
 };
 
 const LABEL: &str = "host";
 const TRAY: &str = "tray";
+const SCREEN: &str = "screen:";
 
 /// Wann das Feld zuletzt zuging. Ein Klick auf das Symbol schließt es schon durch den Fokuswechsel
 /// und soll es dann nicht gleich wieder öffnen.
@@ -22,16 +23,10 @@ static CLOSED: Mutex<Option<Instant>> = Mutex::new(None);
 const SAME_CLICK: Duration = Duration::from_millis(400);
 
 pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
-    let menu = MenuBuilder::new(app)
-        .text("host", "QR-Code und PIN")
-        .text("control", "Steuerung öffnen")
-        .separator()
-        .text("quit", "Beenden")
-        .build()?;
     TrayIconBuilder::with_id(TRAY)
         .icon(app.default_window_icon().expect("Programmsymbol").clone())
         .tooltip("GameShowOverlay")
-        .menu(&menu)
+        .menu(&menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "host" => reveal(app),
@@ -39,7 +34,14 @@ pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
                 let _ = app.state::<Arc<Hub>>().open_control();
             }
             "quit" => app.exit(0),
-            _ => {}
+            id => {
+                let port = id.strip_prefix(SCREEN);
+                if let Some(screen) = screens::all().iter().find(|s| Some(s.port.as_str()) == port) {
+                    app.state::<Arc<Hub>>().choose_screen(screen);
+                }
+                // Auch ohne Änderung: Windows hat das Häkchen beim Klick umgeschaltet.
+                let _ = update_menu(app);
+            }
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event
@@ -69,6 +71,31 @@ pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
         })
         .build()?;
     Ok(())
+}
+
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let mut menu = MenuBuilder::new(app).text("host", "Öffnen").text("control", "Steuerung öffnen");
+    let screens = screens::all();
+    if screens.len() > 1 {
+        let current = app.state::<Arc<Hub>>().screen();
+        let mut list = SubmenuBuilder::new(app, "Bildschirm");
+        for screen in &screens {
+            // Ein einzelnes & würde im Menü zum Tastenkürzel.
+            let label = screen.label(&screens).replace('&', "&&");
+            let item = CheckMenuItemBuilder::with_id(format!("{SCREEN}{}", screen.port), label);
+            list = list.item(&item.checked(current.as_ref() == Some(screen)).build(app)?);
+        }
+        menu = menu.item(&list.build()?);
+    }
+    menu.separator().text("quit", "Beenden").build()
+}
+
+/// Nach jeder Änderung an den Bildschirmen.
+pub fn update_menu(app: &AppHandle) -> tauri::Result<()> {
+    match app.tray_by_id(TRAY) {
+        Some(tray) => tray.set_menu(Some(menu(app)?)),
+        None => Ok(()),
+    }
 }
 
 pub fn reveal(app: &AppHandle) {
@@ -101,11 +128,21 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
     }
 }
 
-/// Mittig über das Symbol, am Rand der Taskleiste. Immer auf dem Hauptbildschirm: die PIN gehört
-/// nicht auf den Beamer.
+/// Mittig über das Symbol, am Rand der Taskleiste. Nie auf dem Bildschirm mit der Anzeige,
+/// solange es noch einen anderen gibt: die PIN gehört dort nicht hin.
 fn place(window: &WebviewWindow) -> tauri::Result<()> {
-    let Some(screen) = window.primary_monitor()? else { return Ok(()) };
-    let (area, size) = (screen.work_area(), window.inner_size()?);
+    let shown = window.state::<Arc<Hub>>().screen().map(|s| PhysicalPosition::new(s.x, s.y));
+    let primary = window.primary_monitor()?;
+    let others = window.available_monitors()?;
+    let Some(screen) = primary.iter().chain(&others).find(|m| Some(*m.position()) != shown).or(primary.as_ref()) else {
+        return Ok(());
+    };
+    let area = screen.work_area();
+    // Auf einem Bildschirm mit anderer Skalierung ändert sich die Größe: erst hin, dann messen.
+    if window.current_monitor()?.is_none_or(|m| m.position() != screen.position()) {
+        window.set_position(area.position)?;
+    }
+    let size = window.inner_size()?;
     // Unsichtbare Ränder, die Windows für den Schatten mitrechnet.
     let (outer, inner) = (window.outer_position()?, window.inner_position()?);
     let gap = (12.0 * screen.scale_factor()) as i32;
