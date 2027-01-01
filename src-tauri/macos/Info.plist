@@ -10,7 +10,7 @@
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleDevelopmentRegion</key><string>de</string>
-  <!-- Die Version setzt bundle.sh aus tauri.conf.json. -->
+  <!-- Die Version setzt bundle.sh aus Cargo.toml. -->
   <key>CFBundleShortVersionString</key><string>0</string>
   <key>CFBundleVersion</key><string>0</string>
   <!-- Ab hier kann WebKit die Übergänge der Anzeige (view-transition-class). -->

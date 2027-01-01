@@ -1,0 +1,97 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    # Nur, was im Programm oder im Release landet
+    paths:
+      - .github/workflows/build.yml
+      - CHANGELOG.md
+      - designs/**
+      - src-tauri/**
+      - web/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: cargo build --release
+      - run: Copy-Item target/release/game-show-overlay.exe GameShowOverlay.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          path: src-tauri/GameShowOverlay.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      # Nur hier: die Tests prüfen Logik, die überall gleich ist, und auf Windows kompilieren sie minutenlang
+      - run: cargo test
+        working-directory: src-tauri
+      - run: src-tauri/macos/bundle.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/GameShowOverlay-macos-aarch64.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+  # Neue Version in src-tauri/Cargo.toml: dazu gibt es noch kein Release, also eins anlegen.
+  # Der Text dazu ist der Abschnitt dieser Version in CHANGELOG.md.
+  release:
+    needs: [windows, macos]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(grep -m1 '^version' src-tauri/Cargo.toml | cut -d '"' -f 2)
+          tag="v$version"
+          found=$(gh release list --limit 1000 --json tagName --jq "any(.[]; .tagName == \"$tag\")")
+          echo "$tag, schon veröffentlicht: $found"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          awk -v version="$version" '$1 == "##" { on = $2 == version; next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ "$found" = false ] && ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error file=CHANGELOG.md::Der Abschnitt '## $version' fehlt"
+            exit 1
+          fi
+      - if: steps.version.outputs.found == 'false'
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+          # Die .app bleibt gezippt, sonst verliert sie ihre Dateirechte.
+          skip-decompress: true
+      - if: steps.version.outputs.found == 'false'
+        run: gh release create "${{ steps.version.outputs.tag }}" dist/* --target "$GITHUB_SHA" --title "GameShowOverlay ${{ steps.version.outputs.tag }}" --notes-file "$RUNNER_TEMP/notes.md"

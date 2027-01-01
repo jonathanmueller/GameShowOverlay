@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 target=$(rustc -vV | sed -n 's/^host: //p')
-cargo build --release --locked --target "$target"
+cargo build --release --target "$target"
 
 dist=../dist
 app=$dist/GameShowOverlay.app
@@ -15,7 +15,7 @@ cp "${CARGO_TARGET_DIR:-target}/$target/release/game-show-overlay" "$app/Content
 
 plist=$app/Contents/Info.plist
 cp macos/Info.plist "$plist"
-version=$(plutil -extract version raw tauri.conf.json)
+version=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f 2)
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
 plutil -replace CFBundleVersion -string "$version" "$plist"
 
