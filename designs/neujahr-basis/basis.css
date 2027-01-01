@@ -1,0 +1,23 @@
+/* Walbaum Display ist die Schrift der Folien. Ist sie nicht installiert, kommt die freie Bodoni Moda. */
+.tischkarten, .mitternacht, .sektempfang, .feuerwerk {
+  --serif: "Walbaum Display", Neujahr, "Bodoni MT", serif;
+  font-family: var(--serif); font-weight: 500; font-variation-settings: "opsz" 13; letter-spacing: -.012em; font-variant-numeric: lining-nums; color: #1d1e22; line-height: 1;
+}
+.bg, .sky { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.bg { opacity: var(--see); transition: opacity .4s; animation: nj-auf .5s; }
+.sky { z-index: 5; }
+.tischkarten.small, .mitternacht.small, .sektempfang.small, .feuerwerk.small { font-variation-settings: "opsz" 11; }
+.sign { font: 600 .78em/1 "Segoe UI", sans-serif; margin-right: .06em; vertical-align: .05em; }
+.gain { display: inline-block; white-space: nowrap; }
+.di { display: inline-block; width: 1.06ch; text-align: center; font-style: normal; }
+.co { display: inline-block; width: .3em; text-align: center; font-style: normal; transform: translateY(-.06em); }
+.twinkle { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(closest-side, #fff, #fff0); animation: nj-funkeln 5s infinite; opacity: 0; }
+@keyframes nj-funkeln { 0%, 70%, 100% { opacity: 0; transform: scale(.4); } 82% { opacity: 1; transform: scale(2.2); } }
+@keyframes nj-auf { from { opacity: 0; } }
+@keyframes nj-hoch { from { transform: translateY(var(--weg, 130%)); } }
+@keyframes nj-runter { from { transform: translateY(-130%); } }
+@keyframes nj-links { from { transform: translateX(-130%); } }
+@keyframes nj-rechts { from { transform: translateX(130%); } }
+/* Überschrift mit feinen Linien */
+.nj-titel { position: absolute; left: 0; right: 0; top: 70px; display: flex; align-items: center; justify-content: center; gap: 44px; font-size: 92px; animation: nj-auf .6s; }
+.nj-titel::before, .nj-titel::after { content: ""; width: 260px; height: 2px; background: currentColor; opacity: .55; }

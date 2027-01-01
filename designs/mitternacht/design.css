@@ -1,0 +1,40 @@
+@import "/designs/neujahr-basis/basis.css";
+.mitternacht { color: #f3f4f6; }
+.mitternacht .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 124px; display: flex; padding-top: 12px; background: linear-gradient(#232838, #10131c); box-shadow: 0 -8px 30px #0005; animation: nj-hoch .7s cubic-bezier(.2, .9, .3, 1); }
+.mitternacht.other-small .bar { padding-right: 268px; }
+.mitternacht .strip-glitter { position: absolute; left: 0; top: 0; width: 100%; height: 12px; background: #c3c9cf; }
+.mitternacht .item { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 18px; padding: 0 30px; }
+.mitternacht .item + .item::before { content: ""; position: absolute; left: 0; top: 26px; bottom: 26px; width: 1px; background: #ffffff40; }
+.mitternacht .gem { flex: none; width: 24px; height: 24px; margin: 0 4px; transform: rotate(45deg); background: linear-gradient(135deg, #ffffffb0, #fff0 45%, #0004 55%), var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c), transparent 35%); }
+.mitternacht .nm { flex: 1; min-width: 0; overflow-x: clip; white-space: nowrap; line-height: 1.2; color: #dfe3e8; }
+.mitternacht .pt { font-size: 78px; font-weight: 600; }
+.mitternacht .lead .pt { color: #f2d68c; } .mitternacht .lead .nm { color: #fff; }
+.mitternacht .tight .item { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-content: center; gap: 2px 10px; padding: 0 14px; }
+.mitternacht .tight .gem { width: 15px; height: 15px; } .mitternacht .tight .pt { grid-column: 1 / 3; justify-self: center; font-size: 56px; }
+.mitternacht .glow { position: absolute; inset: 0; background: linear-gradient(0deg, var(--c), transparent); transform: scaleY(0); transform-origin: bottom; transition: transform .5s cubic-bezier(.2, .9, .3, 1); }
+.mitternacht .lit .glow { transform: none; } .mitternacht .item > :not(.glow, .plus) { z-index: 1; }
+.mitternacht .lit .nm, .mitternacht .lit .pt, .mitternacht .lit .gem { opacity: 0; } .mitternacht .item > * { transition: opacity .25s; }
+.mitternacht .item .plus { position: absolute; inset: 0; display: grid; place-items: center; font-size: 92px; font-weight: 600; text-shadow: 0 2px 12px #000a; }
+
+.mitternacht .watch { position: absolute; right: 24px; bottom: 16px; width: 224px; height: 224px; display: grid; place-content: center; justify-items: center; z-index: 2; animation: nj-hoch .8s cubic-bezier(.2, .9, .3, 1) backwards .2s; }
+.mitternacht .dial { position: absolute; inset: 0; filter: drop-shadow(0 6px 16px #0007); overflow: visible; }
+.mitternacht .plate { fill: #151926; } .mitternacht .rim { fill: none; stroke: #c9ced4; stroke-width: 2; opacity: .35; }
+.mitternacht .dial line { stroke: #c9ced4; stroke-width: 1; opacity: .7; } .mitternacht .dial .five { stroke-width: 2; opacity: 1; }
+.mitternacht .arc { fill: none; stroke: #f2d68c; stroke-width: 4; } .mitternacht .hand { fill: #fff; }
+.mitternacht .tx, .mitternacht .tm { position: relative; overflow-x: clip; white-space: nowrap; text-align: center; line-height: 1.2; }
+.mitternacht .tx { animation: nj-auf .7s backwards .2s; max-width: 680px; color: #cfd4da; } .mitternacht .tm { max-width: 176px; font-weight: 600; } .mitternacht.large .tm { max-width: 700px; line-height: 1; }
+.mitternacht.small .tx { display: none; }
+.mitternacht .beat .tm { color: #f2d68c; } .mitternacht .beat .plate { fill: #2b2a33; }
+.mitternacht.other-large .watch { top: 20px; bottom: auto; animation-name: nj-runter; }
+.mitternacht.timer.large .watch { inset: 50px auto 50px 50%; height: auto; width: auto; aspect-ratio: 1; transform: translateX(-50%); animation: nj-auf .6s; }
+
+.mitternacht.tpl-oben .bar { top: 0; bottom: auto; padding: 0 0 12px; animation-name: nj-runter; background: linear-gradient(#10131c, #232838); }
+.mitternacht.other-small.tpl-oben .bar { padding-right: 268px; } .mitternacht.tpl-oben .strip-glitter { top: auto; bottom: 0; }
+.mitternacht.tpl-oben .glow { background: linear-gradient(var(--c), transparent); transform-origin: top; }
+.mitternacht.tpl-oben .watch { top: 16px; bottom: auto; animation-name: nj-runter; }
+
+.mitternacht .cols { position: absolute; left: 60px; right: 60px; bottom: 80px; top: 220px; display: flex; align-items: flex-end; }
+.mitternacht .col { position: relative; flex: 1 1 0; min-width: 0; text-align: center; animation: nj-hoch .8s cubic-bezier(.2, .9, .3, 1) backwards; animation-delay: calc(var(--i) * 80ms); }
+.mitternacht .num { width: fit-content; margin: 0 auto; font-weight: 600; padding-bottom: 18px; }
+.mitternacht .beam { margin: 0 auto 26px; width: 56%; background: linear-gradient(var(--c), color-mix(in srgb, var(--c), #10131c 78%)); border-top: 5px solid #fff; box-shadow: 0 -6px 40px color-mix(in srgb, var(--c), transparent 30%); transition: height .9s cubic-bezier(.3, 1.3, .5, 1); }
+.mitternacht .col .nm { padding: 0 12px; height: 78px; line-height: 78px; } .mitternacht .col .plus { position: absolute; left: 0; right: 0; bottom: 100%; color: #f2d68c; font-weight: 600; }

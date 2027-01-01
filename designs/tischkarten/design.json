@@ -1,0 +1,5 @@
+{
+  "name": "Tischkarten",
+  "order": 10,
+  "templates": [{ "key": "unten", "name": "Unten" }, { "key": "oben", "name": "Oben" }, { "key": "links", "name": "Links" }, { "key": "rechts", "name": "Rechts" }]
+}

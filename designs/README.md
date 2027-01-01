@@ -4,8 +4,8 @@ Jeder Ordner hier ist ein Design. Neuen Ordner anlegen, Steuerseite neu laden, f
 
 | Datei | Inhalt |
 | --- | --- |
-| `design.json` | `name`, `order` (Reihenfolge) und `templates` (Vorlagen mit `key` und `name`) |
-| `design.css` | Alles unter `.ordnername`, damit sich Designs nicht stören |
+| `design.json` | `name`, `order` (Reihenfolge) und `templates` (Vorlagen mit `key` und `name`). Gleiche `key` wie in anderen Designs verwenden (`unten`, `oben`, `links`, `rechts`), dann bleibt die Vorlage beim Designwechsel erhalten |
+| `design.css` | Aussehen. Es wirkt nur, solange das Design gewählt ist, andere Designs bleiben unberührt |
 | `design.js` | Exportiert `points` und `timer` mit je `small(el, c)` und `large(el, c)` |
 
 `points.small` und `points.large` bauen ihre Anzeige in `el` auf und geben `{ award(i, d) }` zurück: Gruppe `i` bekommt `d` Punkte. Dort läuft die Animation. Das Promise endet mit ihr, was in der Zwischenzeit dazukommt, folgt danach zusammengefasst.
@@ -18,6 +18,20 @@ Jeder Ordner hier ist ein Design. Neuen Ordner anlegen, Steuerseite neu laden, f
 - `width`, `height`: Zeichenfläche in px. Die Breite ist 1920 bei 100 % Größe, die Höhe folgt dem Bildschirm (16:10 ergibt 1200). Deshalb an den Rändern ausrichten und keine feste Höhe annehmen.
 - `template`: gewählte Vorlage, `other`: Zustand des anderen Elements (`off`, `small`, `large`)
 
-Klassen an der Ebene: `points` oder `timer`, `small` oder `large`, `tpl-<vorlage>`, `other-<zustand>`. `var(--see)` ist die Deckkraft für den Hintergrund der großen Ansicht.
+Klassen an der Ebene: `points` oder `timer`, `small` oder `large`, im kleinen Layout auch `tpl-<vorlage>` und `other-<zustand>`. Die kleinen Punkte bleiben neben dem großen Timer in ihrer Vorlage. Der kleine Timer bekommt neben großen Punkten keine Vorlage, sondern nur `other-large`.
+
+Der Inhalt des großen Timers gehört in ein Element mit der Klasse `free`. Es wird automatisch so verkleinert und verschoben, dass es die kleinen Punkte nicht überdeckt. Hintergründe bleiben außerhalb. Fehlt `free`, rückt die ganze Ansicht samt Hintergrund zur Seite. `var(--see)` ist die Deckkraft für den Hintergrund der großen Ansicht.
+
+## Übergänge
+
+Wechselt die Ansicht (Klein, Groß, andere Vorlage, Timer kommt dazu), wandern alle Teile mit `data-morph` von der alten an die neue Stelle. Gleicher Name heißt gleiches Teil, bei Gruppen zusätzlich über `--i` unterschieden. Üblich sind `card`, `name`, `points` und `time`, dann klappt es auch zwischen verschiedenen Designs.
+
+Zusätze hinter dem Namen: `stretch` verzerrt das Teil auf die neue Form (für Flächen, nicht für Text), `back` legt es hinter die anderen, `soft` zählt nicht als belegter Platz. Beispiel: `data-morph="card stretch"`.
+
+Text liegt unterwegs von selbst über Flächen.
+
+Alles andere erscheint mit seiner eigenen CSS-`animation`. Beim Ausblenden läuft sie rückwärts, und wer mitten im Übergang zurückschaltet, kehrt ihn um. Auftritte deshalb immer mit CSS bauen, nicht mit JavaScript.
+
+## Hilfen
 
 Hilfen wie `h`, `esc`, `shrink`, `odo` und `vars` liegen in `/web/kit.js`. Gruppennamen immer mit `esc()` einsetzen. Als Vorlage eignet sich `bauchbinde/`.

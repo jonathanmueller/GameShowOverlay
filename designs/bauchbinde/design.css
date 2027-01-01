@@ -11,7 +11,7 @@
   animation: bb-unten .5s cubic-bezier(.2, .9, .3, 1) backwards; animation-delay: calc(var(--i) * 60ms);
 }
 .bauchbinde .seg.lead { height: 132px; }
-.bauchbinde .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1.15; font-stretch: 75%; font-weight: 600; }
+.bauchbinde .nm { flex: 1; min-width: 0; overflow-x: clip; white-space: nowrap; line-height: 1.15; font-stretch: 75%; font-weight: 600; }
 .bauchbinde .pt { display: flex; font-size: 88px; line-height: 1; }
 .bauchbinde .strip.tight .seg { flex-direction: column; justify-content: center; gap: 0; padding: 0 12px; }
 .bauchbinde .strip.tight .nm { flex: none; max-width: 100%; }
@@ -29,7 +29,7 @@
   position: absolute; right: 0; bottom: 0; width: 300px; height: 132px; display: grid; place-items: center;
   background: #14161a; line-height: 1; animation: bb-unten .5s cubic-bezier(.2, .9, .3, 1) backwards .2s;
 }
-.bauchbinde .tbox span { max-width: 276px; overflow: hidden; white-space: nowrap; }
+.bauchbinde .tbox span { max-width: 276px; overflow-x: clip; white-space: nowrap; }
 .bauchbinde .tbox .line { position: absolute; left: 0; top: 0; width: 100%; height: 12px; background: #fff; transform-origin: right; }
 .bauchbinde .tbox.tock { background: #fff; color: #14161a; }
 .bauchbinde .tbox.tock .line { background: #14161a; }
@@ -52,20 +52,22 @@
 .bauchbinde.tpl-links .tbox { left: 0; right: auto; }
 
 /* ---------- Punkte groß ---------- */
-.bauchbinde .bg { position: absolute; inset: 0; background: #14161a; opacity: var(--see); animation: bb-auf .4s; }
-.bauchbinde .ttl { position: absolute; left: 60px; top: 44px; font-size: 76px; font-stretch: 75%; }
+.bauchbinde .bg { position: absolute; inset: 0; background: #14161a; opacity: var(--see); transition: opacity .4s; animation: bb-auf .4s; }
+.bauchbinde .ttl { animation: bb-auf .4s; position: absolute; left: 60px; top: 44px; font-size: 76px; font-stretch: 75%; }
 .bauchbinde .cols { position: absolute; inset: 0; display: flex; align-items: flex-end; }
 .bauchbinde .col { position: relative; flex: 1 1 0; min-width: 0; text-align: center; animation: bb-unten .7s cubic-bezier(.2, .9, .3, 1) backwards; animation-delay: calc(var(--i) * 80ms); }
-.bauchbinde .num { line-height: 1; padding-bottom: 14px; }
+.bauchbinde .num { width: fit-content; margin: 0 auto; line-height: 1; padding-bottom: 14px; }
 .bauchbinde .grow { background: var(--c); transition: height .6s cubic-bezier(.3, 1.5, .5, 1); }
 .bauchbinde .foot { height: 190px; display: flex; align-items: center; padding: 0 14px; background: linear-gradient(#0003, #0003), var(--c); color: var(--ink); }
 .bauchbinde .brick { position: absolute; left: 0; right: 0; height: 130px; display: grid; place-items: center; background: #fff; color: #14161a; font-size: 110px; line-height: 1; }
 
 /* ---------- Timer groß ---------- */
-.bauchbinde .full { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; animation: bb-auf .4s; }
+.bauchbinde .stage { position: absolute; inset: 0; }
+.bauchbinde .full { position: absolute; inset: 0; animation: bb-auf .4s; transition: background .4s; }
+.bauchbinde .full .free { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .bauchbinde .full.lo { background: rgb(20 22 26 / var(--see)); }
-.bauchbinde .full.hi { background: #fff; color: #14161a; }
-.bauchbinde .full .tx, .bauchbinde .full .tm { max-width: 92%; overflow: hidden; white-space: nowrap; }
+.bauchbinde .full.hi { background: rgb(255 255 255 / var(--see)); color: #14161a; }
+.bauchbinde .full .tx, .bauchbinde .full .tm { max-width: 92%; overflow-x: clip; white-space: nowrap; }
 .bauchbinde .full .tx { font-weight: 600; font-stretch: 75%; line-height: 1.2; }
 .bauchbinde .full .tm { line-height: 1; transition: transform .15s; }
 .bauchbinde .full.beat .tm { transform: scale(1.08); }

@@ -1,0 +1,5 @@
+{
+  "name": "Sektempfang",
+  "order": 12,
+  "templates": [{ "key": "unten", "name": "Unten" }, { "key": "links", "name": "Links" }, { "key": "rechts", "name": "Rechts" }]
+}

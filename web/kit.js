@@ -25,6 +25,9 @@ export function shrink(el, size) {
   while (size > 14 && el.scrollWidth > el.clientWidth + 1) el.style.fontSize = (size -= 2) + "px";
 }
 
+/** Stellen der Uhrzeit, 0 am Ende. Ändern sie sich, muss die Schriftgröße neu eingepasst werden. */
+export const places = s => s ? fmt(s).length : 0;
+
 /** Zählt eine Zahl hoch oder herunter. */
 export function count(el, to, ms = 600) {
   const from = parseInt(el.textContent.replace("−", "-")) || 0, start = performance.now();

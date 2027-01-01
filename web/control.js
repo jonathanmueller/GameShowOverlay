@@ -15,22 +15,24 @@ const icon = name => {
 };
 const PICKS = [30, 60, 120, 180, 300, 600, 900];
 const AMOUNTS = [5, 10, 20, 50, 100];
-const MODES = [["off", "Aus"], ["small", "Klein"], ["large", "Groß"]];
 
 let S, designs = [];
 const send = connect(render, on => { document.body.classList.toggle("lost", !on); $("#lost").hidden = on; });
 
 /* ---------- Bausteine ---------- */
 
-/** Auswahl mit genau einer aktiven Taste. */
-function segmented(box, options, pick) {
-  box.replaceChildren(...options.map(([value, label]) => {
-    const b = el("button", { textContent: label, onclick: () => pick(value) });
-    b.dataset.value = value;
-    return b;
-  }));
+/** Auswahlmenü des Systems. Der gewählte Name steht daneben, weil iOS das Feld selbst nicht rechtsbündig setzt. */
+function choose(select, list, value) {
+  const look = JSON.stringify(list.map(o => [o.key, o.name]));
+  if (select.dataset.look !== look) { select.dataset.look = look; select.replaceChildren(...list.map(o => new Option(o.name, o.key))); }
+  select.value = value;
+  select.parentElement.querySelector("span").textContent = list.find(o => o.key === value)?.name ?? "";
 }
-const press = (box, value) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.value === String(value)));
+/** Wechselt Symbol und Namen einer Taste, ohne sie neu zu bauen: das könnte einen Tipp verschlucken. */
+function face(button, name, label) {
+  button.querySelector("use").setAttribute("href", "#i-" + name);
+  button.ariaLabel = label;
+}
 
 /** Nicht überschreiben, was gerade jemand eingibt. */
 const fill = (input, value) => { if (document.activeElement !== input) input.value = value; };
@@ -81,12 +83,17 @@ for (const sheet of document.querySelectorAll(".sheet")) {
   };
 }
 
-/* ---------- Show ---------- */
+/* ---------- Anzeige ---------- */
 
-for (const box of document.querySelectorAll("[data-mode]")) segmented(box, MODES, mode => send({ cmd: "show", [box.dataset.mode]: mode }));
+// Links an und aus, rechts die Größe: so ist von Aus, Klein und Groß jeder andere Zustand einen Tipp entfernt.
+const parts = [...document.querySelectorAll("[data-part]")].map(box => ({ part: box.dataset.part, toggle: box.children[0], size: box.children[1] }));
+for (const { part, toggle, size } of parts) {
+  toggle.onclick = () => send({ cmd: "show", [part]: S[part] === "off" ? "small" : "off" });
+  size.onclick = () => send({ cmd: "show", [part]: S[part] === "large" ? "small" : "large" });
+}
 $("#visible").onclick = () => send({ cmd: "show", visible: !S.visible });
 
-/* Punkte */
+/* ---------- Punkte ---------- */
 
 const amount = $("#amount input");
 function setAmount(text) {
@@ -124,7 +131,7 @@ function groupRow(g) {
   return row;
 }
 
-/* Timer */
+/* ---------- Timer ---------- */
 
 $("#toggle").onclick = () => send({ cmd: "clock", op: S.clock.running && leftMs(S.clock) ? "pause" : "start" });
 $("#reset").onclick = () => send({ cmd: "clock", op: "reset" });
@@ -159,9 +166,16 @@ $("#picks").append(
 
 /* ---------- Einrichtung ---------- */
 
-segmented($("#opaque"), [["true", "Deckend"], ["false", "Durchscheinend"]], v => send({ cmd: "setup", opaque: v === "true" }));
-$("#size").oninput = () => { $("#size-out").textContent = $("#size").value + " %"; };
-typed($("#size"), v => send({ cmd: "setup", size: v / 100 }), 60);
+$("#design").onchange = e => send({ cmd: "setup", design: e.target.value });
+$("#template").onchange = e => send({ cmd: "setup", template: e.target.value });
+$("#clear").onchange = e => send({ cmd: "setup", opaque: !e.target.checked });
+const size = $("#size");
+function showSize() {
+  $("#size-out").textContent = size.value + " %";
+  size.style.setProperty("--at", (size.value - size.min) / (size.max - size.min));
+}
+size.oninput = showSize;
+typed(size, v => send({ cmd: "setup", size: v / 100 }), 60);
 typed($("#timer-text"), v => send({ cmd: "setup", timerText: v }));
 typed($("#end-text"), v => send({ cmd: "setup", endText: v }));
 $("#gong").onchange = e => send({ cmd: "setup", gong: e.target.checked });
@@ -185,19 +199,22 @@ function editRow(g) {
 
 async function loadDesigns() {
   designs = await (await fetch("/api/designs")).json();
-  segmented($("#designs"), designs.map(d => [d.key, d.name]), design => send({ cmd: "setup", design }));
   if (S) render(S);
 }
 
 /* ---------- Ansicht ---------- */
 
-let rows = "", edits = "", templates = "";
+let rows = "", edits = "";
 function render(state) {
   S = state;
-  $("#visible").replaceChildren(icon(S.visible ? "eye" : "eye-off"), S.visible ? "Ausblenden" : "Einblenden");
-  $("#visible").classList.toggle("off", !S.visible);
-  $("#show").classList.toggle("hidden-on-stage", !S.visible);
-  for (const box of document.querySelectorAll("[data-mode]")) press(box, S[box.dataset.mode]);
+  face($("#visible"), S.visible ? "eye" : "eye-off", S.visible ? "Ausblenden" : "Einblenden");
+  $("#bar").classList.toggle("dark", !S.visible);
+  for (const { part, toggle, size } of parts) {
+    const large = S[part] === "large";
+    toggle.setAttribute("aria-pressed", S[part] !== "off");
+    size.setAttribute("aria-pressed", large);
+    face(size, large ? "shrink" : "grow", `${toggle.textContent} ${large ? "klein" : "groß"}`);
+  }
 
   const look = JSON.stringify(S.groups.map(g => [g.id, g.name, g.color]));
   if (look !== rows) { rows = look; $("#groups").replaceChildren(...S.groups.map(groupRow)); }
@@ -216,27 +233,43 @@ function render(state) {
 
   const design = designs.find(d => d.key === S.design) ?? designs[0];
   if (design) {
-    press($("#designs"), design.key);
-    if (templates !== design.key) {
-      templates = design.key;
-      segmented($("#templates"), design.templates.map(t => [t.key, t.name]), template => send({ cmd: "setup", template }));
-    }
-    const chosen = design.templates.find(t => t.key === S.templates[design.key]) ?? design.templates[0];
-    press($("#templates"), chosen?.key);
+    const chosen = design.templates.find(t => t.key === S.template) ?? design.templates[0];
+    choose($("#design"), designs, design.key);
+    choose($("#template"), design.templates, chosen?.key);
+    $("#template").parentElement.hidden = design.templates.length < 2;
   }
-  press($("#opaque"), S.opaque);
-  fill($("#size"), Math.round(S.size * 100));
-  $("#size-out").textContent = $("#size").value + " %";
+  $("#clear").checked = !S.opaque;
+  fill(size, Math.round(S.size * 100));
+  showSize();
   fill($("#timer-text"), S.texts.timer);
   fill($("#end-text"), S.texts.end);
   $("#gong").checked = S.gong;
   tick();
 }
 
+/** Roter Rahmen für kurze Zeit. Als popover liegt er auch über offenen Dialogen. */
+let alarmEnd;
+function alarm(on) {
+  const frame = $("#alarm");
+  clearTimeout(alarmEnd);
+  if (frame.classList.contains("on") && frame.matches("[popover]")) frame.hidePopover?.();
+  frame.classList.toggle("on", on);
+  if (!on) return;
+  frame.showPopover?.();
+  alarmEnd = setTimeout(alarm, 4000, false);
+}
+
+let wasRunning = false, lastTick = 0;
 function tick() {
   if (!S) return;
   const ms = leftMs(S.clock), s = Math.ceil(ms / 1000 - 1e-6), running = S.clock.running && ms > 0;
+  // War das Handy zwischendurch gesperrt, kommt der Alarm nicht verspätet nach.
+  if (wasRunning && !ms && Date.now() - lastTick < 2000) alarm(true);
+  else if (ms && $("#alarm").classList.contains("on")) alarm(false);
+  wasRunning = running;
+  lastTick = Date.now();
   $("#clock").textContent = fmt(s);
+  $("[data-tab=timer] span").textContent = running ? fmt(s) : "Timer"; // läuft er, sieht man das in jedem Reiter
   $("#clock").classList.toggle("hot", running && s <= 10);
   $("#clock").classList.toggle("end", !s);
   const state = running ? "pause" : "start";
@@ -257,14 +290,15 @@ setInterval(tick, 100);
 
 /* ---------- Reiter und Verhalten wie eine App ---------- */
 
+const TITLES = { points: "Punkte", timer: "Timer", setup: "Einrichtung" };
 function tab(name) {
   for (const main of document.querySelectorAll("main")) main.hidden = main.id !== name;
   for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", b.dataset.tab === name);
-  $("h1").textContent = $(`[data-tab=${name}]`).textContent;
+  $("h1").textContent = TITLES[name];
   history.replaceState(null, "", "#" + name);
 }
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => tab(b.dataset.tab));
-tab(location.hash === "#setup" ? "setup" : "show");
+tab(location.hash.slice(1) in TITLES ? location.hash.slice(1) : "points");
 
 // iOS übergeht das Zoom-Verbot im viewport, deshalb auch die Geste selbst abfangen.
 addEventListener("gesturestart", e => e.preventDefault());
@@ -272,6 +306,8 @@ addEventListener("dblclick", e => e.preventDefault());
 // Erst mit einem Touch-Zuhörer zeigt iOS gedrückte Tasten (:active).
 addEventListener("touchstart", () => {}, { passive: true });
 const root = document.documentElement;
+addEventListener("keydown", e => { if (e.key === "Tab") root.classList.add("keys"); });
+addEventListener("pointerdown", () => root.classList.remove("keys"), true);
 root.classList.toggle("standalone", !!navigator.standalone || matchMedia("(display-mode: standalone)").matches);
 
 // Bildschirmtastatur: iOS schiebt sonst die ganze Seite hoch, um das Feld zu zeigen. Deshalb rückt das
@@ -292,5 +328,5 @@ addEventListener("focusout", () => setTimeout(() => {
 visualViewport.addEventListener("resize", () => { if (typing()) scrollTo(0, 0); });
 addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("main input")) e.target.blur(); });
 // Safari zeichnet <input switch> selbst, mit Vibration. Andere Browser bekommen den nachgebauten Schalter.
-if (!("switch" in HTMLInputElement.prototype)) $("#gong").classList.add("switch");
+if (!("switch" in HTMLInputElement.prototype)) document.querySelectorAll("input[switch]").forEach(e => e.classList.add("switch"));
 loadDesigns();

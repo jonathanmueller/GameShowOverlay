@@ -1,0 +1,51 @@
+@import "/designs/neujahr-basis/basis.css";
+.tischkarten .row { position: absolute; left: 36px; right: 36px; bottom: 32px; display: flex; align-items: flex-end; gap: 18px; }
+.tischkarten.other-small .row { right: 318px; }
+.tischkarten .card { position: relative; flex: 1 1 0; min-width: 0; height: 146px; perspective: 1100px; transition: transform .6s cubic-bezier(.3, 1.4, .5, 1); animation: nj-hoch .7s cubic-bezier(.2, .9, .3, 1) backwards; animation-delay: calc(var(--i) * 70ms); }
+.tischkarten .flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+.tischkarten .face {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 20px 10px; overflow: hidden; backface-visibility: hidden;
+  background: linear-gradient(#fff, #f4f3f0); border-radius: 5px; box-shadow: 0 1px 2px #0005, 0 12px 26px #0000003d;
+}
+.tischkarten .face::before { content: ""; position: absolute; inset: 7px 7px 19px; border: 1px solid #b9bdc3; border-radius: 2px; }
+.tischkarten .face::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: var(--c, #1d1e22); }
+.tischkarten .back { transform: rotateX(180deg); background: var(--c); color: var(--ink); font-size: 104px; padding-bottom: 0; }
+.tischkarten .back::before { inset: 7px; border-color: currentColor; opacity: .5; }
+.tischkarten .nm { max-width: 100%; overflow-x: clip; white-space: nowrap; line-height: 1.15; }
+.tischkarten .pt { font-size: 78px; line-height: .95; font-weight: 600; }
+.tischkarten .tight { gap: 12px; } .tischkarten .tight .face { padding: 0 12px 10px; }
+.tischkarten .lead { transform: translateY(-16px); }
+.tischkarten .lead .face:not(.back) .nm::before, .tischkarten .lead .face:not(.back) .nm::after { content: "✦"; font: .55em "Segoe UI Symbol"; color: #8d949c; margin: 0 .45em; vertical-align: .2em; }
+.tischkarten .tight .lead .face:not(.back) .nm::before, .tischkarten .tight .lead .face:not(.back) .nm::after { display: none; }
+
+.tischkarten .clock { left: auto; right: 36px; top: auto; bottom: 32px; width: 264px; height: 162px; font-weight: 600; animation: nj-hoch .7s cubic-bezier(.2, .9, .3, 1) backwards .25s; }
+.tischkarten .clock span { max-width: 226px; overflow-x: clip; white-space: nowrap; }
+.tischkarten .clock::after, .tischkarten .big::after { background: #d3d6da; }
+.tischkarten .line { position: absolute; left: 0; bottom: 0; z-index: 1; width: 100%; height: 12px; background: #1d1e22; transform-origin: left; }
+.tischkarten .clock.beat { background: #1d1e22; color: #fff; }
+.tischkarten .clock.beat .line { background: #fff; }
+.tischkarten.other-large .clock { top: 32px; bottom: auto; animation-name: nj-runter; }
+
+.tischkarten.tpl-oben .row, .tischkarten.tpl-oben .clock { top: 32px; bottom: auto; align-items: flex-start; }
+.tischkarten.tpl-oben .clock { align-items: center; }
+.tischkarten.tpl-oben .card, .tischkarten.tpl-oben .clock { animation-name: nj-runter; }
+.tischkarten.tpl-oben .lead { transform: translateY(14px); }
+.tischkarten.tpl-links .row, .tischkarten.tpl-rechts .row { top: 32px; width: 264px; flex-direction: column; align-items: stretch; justify-content: center; gap: 14px; }
+.tischkarten.tpl-links .row { right: auto; } .tischkarten.tpl-rechts .row { left: auto; right: 36px; }
+.tischkarten.other-small.tpl-links .row, .tischkarten.other-small.tpl-rechts .row { bottom: 212px; }
+.tischkarten.tpl-links .card, .tischkarten.tpl-rechts .card { max-height: 146px; height: auto; }
+.tischkarten.tpl-links .tight .pt, .tischkarten.tpl-rechts .tight .pt { font-size: 54px; } .tischkarten.tpl-links .tight .back, .tischkarten.tpl-rechts .tight .back { font-size: 72px; padding: 0; } .tischkarten.tpl-links .tight .face, .tischkarten.tpl-rechts .tight .face { gap: 0; }
+.tischkarten.tpl-links .card { animation-name: nj-links; } .tischkarten.tpl-rechts .card { animation-name: nj-rechts; }
+.tischkarten.tpl-links .lead { transform: translateX(16px); } .tischkarten.tpl-rechts .lead { transform: translateX(-16px); }
+.tischkarten.tpl-links .clock { right: auto; left: 36px; }
+
+.tischkarten .grid { position: absolute; left: 110px; right: 110px; top: 250px; bottom: 130px; display: grid; grid-template-columns: repeat(var(--cols), 1fr); align-items: center; gap: 44px; }
+.tischkarten .grid .card { height: 430px; --weg: 1000px; }
+.tischkarten .grid .pt { font-size: 220px; } .tischkarten .grid .back { font-size: 170px; }
+.tischkarten .grid .face::before { inset: 14px 14px 36px; } .tischkarten .grid .face::after { height: 22px; }
+.tischkarten .grid .lead { transform: translateY(-26px); }
+.tischkarten .two .card { height: 330px; } .tischkarten .two .pt { font-size: 160px; } .tischkarten .two .back { font-size: 130px; }
+.tischkarten .big { --weg: 1900px; inset: 110px 180px; animation: nj-hoch .8s cubic-bezier(.2, .9, .3, 1); }
+.tischkarten .big::before { inset: 26px 26px 48px; } .tischkarten .big::after, .tischkarten .big .line { height: 22px; }
+.tischkarten .big .tx, .tischkarten .big .tm { max-width: 92%; overflow-x: clip; white-space: nowrap; line-height: 1.15; }
+.tischkarten .big .tm { transition: transform .15s; } .tischkarten .big.beat .tm { transform: scale(1.06); }

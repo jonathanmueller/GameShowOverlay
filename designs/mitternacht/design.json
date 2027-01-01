@@ -1,0 +1,5 @@
+{
+  "name": "Mitternacht",
+  "order": 11,
+  "templates": [{ "key": "unten", "name": "Unten" }, { "key": "oben", "name": "Oben" }]
+}

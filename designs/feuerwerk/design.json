@@ -1,0 +1,5 @@
+{
+  "name": "Feuerwerk",
+  "order": 13,
+  "templates": [{ "key": "unten", "name": "Unten" }, { "key": "oben", "name": "Oben" }]
+}

@@ -23,7 +23,7 @@ use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
     path::PathBuf,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use tauri::{AppHandle, Manager};
 use tokio::{net::TcpListener, sync::watch};
@@ -42,6 +42,8 @@ pub struct Hub {
     store: Store,
     designs: Option<PathBuf>,
     pub port: u16,
+    /// Kennung dieses Programmstarts: offene Seiten laden sich nach einem Neustart selbst neu.
+    run: String,
     show: Mutex<Show>,
     access: Mutex<Access>,
     /// Zählt Änderungen hoch; alle Verbindungen und das Speichern hängen daran.
@@ -54,7 +56,9 @@ type Shared = State<Arc<Hub>>;
 
 impl Hub {
     fn view(&self) -> String {
-        self.show.lock().unwrap().view(Instant::now()).to_string()
+        let mut view = self.show.lock().unwrap().view(Instant::now());
+        view["run"] = json!(self.run);
+        view.to_string()
     }
 
     fn apply(&self, command: Command) {
@@ -117,6 +121,7 @@ pub async fn start(app: AppHandle) -> std::io::Result<Arc<Hub>> {
         store,
         designs: designs::find_dir(),
         port,
+        run: SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis().to_string(),
         show: Mutex::new(show),
         access: Mutex::new(access),
         rev: watch::channel(0).0,

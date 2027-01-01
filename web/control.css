@@ -8,24 +8,42 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; backgrou
 /* Als App auf dem Home-Bildschirm meldet iOS sonst eine um die Statusleiste zu kleine Höhe. */
 .standalone, .standalone body, .standalone #app { height: 100vh; }
 .standalone #app { bottom: auto; }
-/* Beim Tippen: keine Reiter über der Tastatur, und genug Platz, um auch das letzte Feld hochzurücken. */
-.typing nav { display: none; }
+/* Beim Tippen: keine Tasten über der Tastatur, und genug Platz, um auch das letzte Feld hochzurücken. */
+.typing nav, .typing #bar { display: none; }
 .typing main { padding-bottom: 60vh; }
 header, main { background: var(--bg); }
-header, main { padding-inline: max(16px, env(safe-area-inset-left), calc((100vw - 1120px) / 2)); }
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; }
+header, main { padding-inline: max(16px, env(safe-area-inset-left), calc((100vw - var(--width, 620px)) / 2)); }
+#app:has(#setup:not([hidden])) { --width: 1120px; }
+header { display: grid; gap: 8px; padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; }
 h1 { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
-#visible { min-height: 40px; border-radius: 20px; }
-#visible.off { background: var(--bad); }
-#lost { flex-basis: 100%; padding: 10px; border-radius: 12px; text-align: center; font-weight: 600; background: var(--bad); }
-body.lost main { opacity: .4; pointer-events: none; }
-main { overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 22px; padding-top: 6px; padding-bottom: 24px; }
+#lost { padding: 10px; border-radius: 12px; text-align: center; font-weight: 600; background: var(--bad); }
+body.lost :is(main, #bar) { opacity: .4; pointer-events: none; }
+main { overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; align-content: start; gap: 22px; padding-top: 6px; padding-bottom: 92px; }
+/* Der Rahmen um das gewählte Element erscheint nur beim Bedienen mit der Tastatur. */
+main:focus-visible, :root:not(.keys) :focus-visible { outline: none; }
 body:has(dialog[open]) main { overflow: hidden; }
 
 nav { display: flex; justify-content: center; border-top: 1px solid #ffffff1f; background: var(--bar); padding-bottom: env(safe-area-inset-bottom); }
 nav button { flex: 0 1 200px; flex-direction: column; gap: 2px !important; min-height: 54px; background: none; color: var(--dim); font-size: 11px; font-weight: 500; }
 nav button[aria-selected=true] { color: var(--hi); }
 nav button:active { transform: none; }
+
+/* ---------- Anzeige: schwebt in jedem Reiter über dem Inhalt. Gelb ist auf dem Beamer zu sehen. ---------- */
+main, #bar { grid-area: 2 / 1; }
+nav { grid-row: 3; }
+#bar {
+  align-self: end; justify-self: center; z-index: 1; width: min(100% - 16px, 440px); margin-bottom: 8px; padding: 5px; border-radius: 18px;
+  display: grid; grid-template-columns: 1fr 1fr 50px; gap: 6px;
+  background: #2c2c2eeb; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 8px 28px #000c, inset 0 0 0 1px #ffffff1a;
+}
+#bar > div { display: grid; grid-template-columns: 1fr 46px; gap: 2px; min-width: 0; }
+#bar button { min-height: 52px; padding: 0; border-radius: 13px; background: #0006; }
+#bar > div button:first-child { border-radius: 13px 4px 4px 13px; }
+#bar > div button:last-child { border-radius: 4px 13px 13px 4px; }
+#bar .ic { width: 22px; height: 22px; }
+#bar [aria-pressed=true] { background: var(--hi); color: var(--hi-ink); }
+#bar.dark [aria-pressed=true] { background: #0006; color: var(--hi); box-shadow: inset 0 0 0 1.5px var(--hi); }
+#bar.dark #visible { background: var(--bad); }
 
 /* ---------- Listen ---------- */
 .block { display: grid; gap: 8px; align-content: start; min-width: 0; }
@@ -37,15 +55,16 @@ h3 { font-size: 17px; font-weight: 400; }
 .cell { display: grid; gap: 8px; padding: 10px 14px; position: relative; }
 .cell.line { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; }
 .cell + .cell::before, #edit + .cell::before { content: ""; position: absolute; left: 14px; right: 0; top: 0; height: 1px; background: var(--line); }
-.link { width: 100%; min-height: 50px; border-radius: 0; background: none; color: var(--hi); font-weight: 400; }
+.link { width: 100%; min-height: 50px; align-content: center; border-radius: 0; background: none; color: var(--hi); font-weight: 400; }
 .link.bad { color: var(--bad); text-align: center; }
 .link:active { transform: none; background: var(--fill); }
 
-.seg { display: flex; padding: 2px; border-radius: 10px; background: var(--fill); }
-.seg button { flex: 1 1 auto; min-height: 36px; padding: 0 14px; border-radius: 8px; background: none; font-size: 15px; font-weight: 500; }
-.seg button[aria-pressed=true] { background: var(--sel); font-weight: 600; }
-.line .seg { flex: 0 1 236px; }
-#show.hidden-on-stage #stage .seg { opacity: .45; }
+/* Zeile mit Auswahlmenü: das unsichtbare Feld liegt über der ganzen Zeile */
+.pick { gap: 6px !important; color: var(--dim); }
+.pick h3 { margin-right: auto; color: var(--text); }
+.pick .ic { width: 20px; height: 20px; }
+.pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font: inherit; cursor: pointer; }
+.keys .pick:has(select:focus-visible) { outline: 3px solid #0a84ff; outline-offset: -3px; border-radius: 16px; }
 
 /* ---------- Punkte ---------- */
 .group { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 56px); gap: 6px; align-items: center; padding: 7px 7px 7px 14px; border-radius: 16px; background: var(--c); color: var(--ink); }
@@ -56,8 +75,9 @@ h3 { font-size: 17px; font-weight: 400; }
 .group button { min-height: 52px; padding: 0; font-size: 20px; background: #000000d9; color: #fff; }
 
 /* ---------- Timer: oben bedienen, darunter getrennt die Dauer wählen ---------- */
+[data-tab=timer] span { font-variant-numeric: tabular-nums; }
 #player { position: relative; display: grid; gap: 14px; padding: 18px 14px 14px; }
-#clock { font-size: 84px; line-height: 1; font-weight: 300; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#clock { font-size: clamp(84px, 25vw, 120px); line-height: 1; font-weight: 300; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 #clock.hot { color: var(--hi); }
 #clock.end { color: var(--bad); }
 #reset { position: absolute; right: 8px; top: 8px; width: 44px; padding: 0; border-radius: 50%; background: none; color: var(--dim); }
@@ -75,12 +95,34 @@ h3 { font-size: 17px; font-weight: 400; }
 input[type=color] { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; overflow: hidden; cursor: pointer; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
-input[type=range] { flex: 1; min-width: 0; height: 40px; accent-color: var(--hi); touch-action: none; }
+/* Regler mit dem gleichen Knopf wie der Schalter; --at ist die Stellung von 0 bis 1 */
+input[type=range] {
+  --knob: 28px; --edge: calc(var(--knob) / 2 + var(--at, 0) * (100% - var(--knob)));
+  appearance: none; -webkit-appearance: none; flex: 1; min-width: 0; height: 44px; margin: 0; cursor: pointer; touch-action: none;
+  background: linear-gradient(90deg, var(--hi) var(--edge), var(--fill-2) var(--edge)) center / 100% 5px no-repeat; border-radius: 3px;
+}
+input[type=range]::-webkit-slider-runnable-track { height: var(--knob); }
+input[type=range]::-webkit-slider-thumb {
+  appearance: none; -webkit-appearance: none; width: var(--knob); height: var(--knob); border: 0; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px #0006, 0 3px 10px #0004;
+}
+input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
 #size-out { min-width: 56px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .switch { appearance: none; flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--fill-2); position: relative; cursor: pointer; transition: background .2s; }
 .switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .switch:checked { background: var(--ok); }
 .switch:checked::after { transform: translateX(20px); }
+
+/* ---------- Alarm: Timer ist abgelaufen ---------- */
+/* Ragt so weit über den Bildschirm hinaus, dass die Rundung den Ecken eines iPhones folgt und ein eckiger Bildschirm trotzdem bis in die Ecke leuchtet. */
+#alarm {
+  --out: 24px;
+  display: none; position: fixed; inset: calc(-1 * var(--out)); z-index: 9; width: auto; height: auto; margin: 0; padding: 0; border: 0; border-radius: 79px; background: none; pointer-events: none;
+  box-shadow: inset 0 0 32px calc(var(--out) + 12px) var(--bad), inset 0 0 90px calc(var(--out) + 24px) #ff453a80; animation: alarm .4s ease-in-out infinite alternate;
+}
+.standalone #alarm { bottom: auto; height: calc(100vh + 2 * var(--out)); }
+#alarm.on { display: block; }
+@keyframes alarm { from { opacity: .15; } }
 
 /* ---------- Dialoge ---------- */
 dialog { width: min(320px, calc(100vw - 48px)); padding: 20px; border: 0; border-radius: 22px; background: var(--sheet); color: var(--text); overscroll-behavior: contain; }
@@ -118,11 +160,9 @@ dialog h2 { font-size: 20px; text-align: center; }
 .wheel div { height: var(--row); line-height: var(--row); padding-right: 12px; scroll-snap-align: center; cursor: pointer; }
 
 @media (min-width: 860px) {
-  #show { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  #show #points { grid-column: 1; grid-row: 1 / span 2; }
   #setup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #setup .block:first-child { grid-row: span 2; }
   .sheet { margin: auto; border-radius: 26px; padding-bottom: 16px; box-shadow: none; }
   .grab { visibility: hidden; }
 }
-@media (prefers-reduced-motion: reduce) { .sheet, dialog::backdrop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sheet, dialog::backdrop, #alarm { animation: none; } }

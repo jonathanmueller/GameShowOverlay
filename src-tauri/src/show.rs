@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, time::Instant};
+use std::time::Instant;
 
 const PALETTE: [&str; 8] = ["#e6194b", "#ffe119", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6"];
 const MIN_GROUPS: usize = 2;
@@ -78,8 +78,8 @@ pub struct Show {
     pub points: Mode,
     pub timer: Mode,
     pub design: String,
-    /// Gewählte Vorlage je Design, damit ein Wechsel hin und zurück nichts verstellt.
-    pub templates: BTreeMap<String, String>,
+    /// Gewählte Vorlage, gilt für alle Designs. Kennt ein Design sie nicht, zeigt es seine erste.
+    pub template: String,
     pub size: f64,
     pub opaque: bool,
     pub gong: bool,
@@ -97,7 +97,7 @@ impl Default for Show {
             points: Mode::Small,
             timer: Mode::Off,
             design: "bauchbinde".into(),
-            templates: BTreeMap::new(),
+            template: String::new(),
             size: 1.0,
             opaque: true,
             gong: true,
@@ -158,21 +158,21 @@ impl Show {
                 self.silent = self.silent.wrapping_add(1);
             }
             Command::Show { visible, points, timer } => {
+                // Groß ist immer nur eins, das andere macht klein weiter.
                 if let Some(mode) = points {
                     self.points = mode;
                     if mode == Mode::Large && self.timer == Mode::Large {
-                        self.timer = Mode::Off;
+                        self.timer = Mode::Small;
                     }
                 }
                 if let Some(mode) = timer {
                     self.timer = mode;
                     if mode == Mode::Large && self.points == Mode::Large {
-                        self.points = Mode::Off;
+                        self.points = Mode::Small;
                     }
                 }
-                // Wer etwas einschaltet, will es auch sehen.
-                let on = [points, timer].into_iter().flatten().any(|m| m != Mode::Off);
-                self.visible = visible.unwrap_or(self.visible || on);
+                // Ausgeblendet lässt sich alles in Ruhe vorbereiten, eingeblendet wird nur ausdrücklich.
+                self.visible = visible.unwrap_or(self.visible);
             }
             Command::Clock { op, ms } => {
                 // Ein gestarteter Timer soll zu sehen sein.
@@ -189,7 +189,7 @@ impl Show {
                     self.design = key;
                 }
                 if let Some(key) = template.filter(|k| is_key(k)) {
-                    self.templates.insert(self.design.clone(), key);
+                    self.template = key;
                 }
                 if let Some(size) = size.filter(|s| s.is_finite()) {
                     self.size = size.clamp(0.5, 1.6);
@@ -328,11 +328,11 @@ mod tests {
         let (mut s, t) = (Show::default(), Instant::now());
         run(&mut s, t, r#"{"cmd":"show","visible":false}"#);
         run(&mut s, t, r#"{"cmd":"show","points":"large"}"#);
-        assert!(s.visible);
+        assert_eq!((s.visible, s.points), (false, Mode::Large));
         run(&mut s, t, r#"{"cmd":"show","timer":"large"}"#);
-        assert_eq!((s.points, s.timer), (Mode::Off, Mode::Large));
-        run(&mut s, t, r#"{"cmd":"show","points":"small"}"#);
         assert_eq!((s.points, s.timer), (Mode::Small, Mode::Large));
+        run(&mut s, t, r#"{"cmd":"show","points":"large"}"#);
+        assert_eq!((s.points, s.timer), (Mode::Large, Mode::Small));
     }
 
     #[test]
@@ -366,6 +366,9 @@ mod tests {
         run(&mut s, t, r#"{"cmd":"setup","design":"../boese","size":99,"timerText":"Los\u0000!"}"#);
         run(&mut s, t, r#"{"cmd":"group","id":1,"color":"red;}","name":"Löwen"}"#);
         assert_eq!((s.design.as_str(), s.size, s.texts.timer.as_str()), ("bauchbinde", 1.6, "Los!"));
+        run(&mut s, t, r#"{"cmd":"setup","template":"links"}"#);
+        run(&mut s, t, r#"{"cmd":"setup","design":"feuerwerk","template":"../boese"}"#);
+        assert_eq!((s.design.as_str(), s.template.as_str()), ("feuerwerk", "links"));
         assert_eq!((s.groups[0].color.as_str(), s.groups[0].name.as_str()), ("#e6194b", "Löwen"));
     }
 

@@ -4,7 +4,7 @@
 export const leftMs = clock => clock.running ? Math.max(0, clock.left - (performance.now() - clock.at)) : clock.left;
 
 export function connect(onState, onLink = () => {}) {
-  let ws, answered, retry;
+  let ws, answered, retry, run;
 
   function open() {
     clearTimeout(retry);
@@ -15,6 +15,9 @@ export function connect(onState, onLink = () => {}) {
       answered = true;
       if (data === "pong") return;
       const state = JSON.parse(data);
+      // Programm neu gestartet, vielleicht in neuer Version: die Seite neu laden.
+      if (run && run !== state.run) { location.reload(); return; }
+      run = state.run;
       state.clock.at = performance.now();
       onLink(true);
       onState(state);

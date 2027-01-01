@@ -1,0 +1,28 @@
+@import "/designs/neujahr-basis/basis.css";
+/* Ohne Kästen: die Schrift steht wie auf den Folien direkt auf dem Bild, ein heller Schleier hält sie über Fotos lesbar. */
+.feuerwerk .row { position: absolute; left: 60px; right: 60px; bottom: 34px; display: flex; gap: 40px; }
+.feuerwerk.other-small .row { right: 400px; }
+.feuerwerk .item { position: relative; flex: 1 1 0; min-width: 0; text-align: center; padding-bottom: 20px; animation: nj-auf .7s backwards; animation-delay: calc(var(--i) * 110ms); }
+.feuerwerk .veil { position: absolute; left: 0; right: 0; bottom: 0; height: 310px; background: linear-gradient(0deg, #fffffff2 20%, #ffffffc9 50%, #ffffff5c 76%, #fff0); animation: nj-auf .7s; }
+.feuerwerk.tpl-oben .veil { top: 0; bottom: auto; transform: scaleY(-1); }
+.feuerwerk.timer.other-small .veil, .feuerwerk.timer.other-large .veil { display: none; }
+.feuerwerk.timer.other-off .veil { left: auto; width: 720px; -webkit-mask: linear-gradient(90deg, transparent, #000 55%); mask: linear-gradient(90deg, transparent, #000 55%); }
+.feuerwerk .item .mark { position: absolute; left: 14%; right: 14%; bottom: 0; height: 7px; border-radius: 4px; background: var(--c); }
+.feuerwerk .nm { overflow-x: clip; white-space: nowrap; line-height: 1.2; } .feuerwerk .item .pt { width: fit-content; margin: 0 auto; font-size: 106px; line-height: .95; font-weight: 600; }
+.feuerwerk .tight { gap: 18px; } .feuerwerk .tight .pt { font-size: 78px; } .feuerwerk .tight .lead .nm::before, .feuerwerk .tight .lead .nm::after { display: none; }
+.feuerwerk .lead .nm::before, .feuerwerk .lead .nm::after { content: "✦"; font: .5em "Segoe UI Symbol"; margin: 0 .5em; vertical-align: .25em; color: #a47a17; }
+.feuerwerk .plus { position: absolute; z-index: 6; font-weight: 700; color: #1d1e22; text-shadow: 0 0 14px #fff, 0 0 14px #fff, 0 0 30px #fff, 0 0 50px #fff; white-space: nowrap; }
+.feuerwerk .clock { position: absolute; right: 60px; bottom: 34px; width: 280px; padding-bottom: 20px; text-align: center; font-weight: 600; animation: nj-auf .7s backwards .4s; } .feuerwerk .clock .tm { width: fit-content; max-width: 100%; margin: 0 auto; white-space: nowrap; overflow-x: clip; line-height: 1.1; }
+.feuerwerk .stick { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #4a5058 calc(var(--left, 1) * 100%), #9aa1a88c 0); }
+.feuerwerk .spark { position: absolute; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: radial-gradient(closest-side, #fff 15%, #ffd86b 40%, #ffb52e66 60%, #ffb52e00); opacity: 0; } .feuerwerk .on .spark { opacity: 1; }
+.feuerwerk .beat .tm { color: #b3261e; } .feuerwerk .done .stick { opacity: 0; }
+.feuerwerk.other-large .clock { top: 60px; bottom: auto; }
+.feuerwerk.tpl-oben .row, .feuerwerk.tpl-oben .clock { top: 34px; bottom: auto; }
+
+.feuerwerk .menu { position: absolute; left: 50%; width: 1100px; margin-left: -550px; }
+.feuerwerk .line { position: absolute; left: 0; right: 0; height: var(--row); display: flex; align-items: center; gap: 30px; font-size: calc(var(--row) * .56); transition: transform .9s cubic-bezier(.5, 0, .2, 1); }
+.feuerwerk .line .mark { flex: none; width: .2em; height: .78em; border-radius: .1em; background: var(--c); } .feuerwerk .line .nm { max-width: 700px; }
+.feuerwerk .line { animation: nj-auf .6s backwards; animation-delay: calc(var(--i) * 80ms); } .feuerwerk .dots, .feuerwerk .full .tx { animation: nj-auf .7s backwards .25s; }
+.feuerwerk .dots { flex: 1; align-self: center; height: .5em; border-bottom: 5px dotted #6c737b; opacity: .7; } .feuerwerk .line .pt { font-size: 1.25em; font-weight: 600; min-width: 1.2em; text-align: right; }
+.feuerwerk .full { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: nj-auf .6s; } .feuerwerk .full .tx, .feuerwerk .full .tm { max-width: 92%; overflow-x: clip; white-space: nowrap; line-height: 1.15; } .feuerwerk .full .tm { font-weight: 600; }
+.feuerwerk .full .stick { position: relative; left: auto; right: auto; width: 1240px; height: 10px; margin-top: 30px; } .feuerwerk .full .spark { width: 130px; height: 130px; margin: -65px; }

@@ -1,12 +1,12 @@
-import { h, esc, vars, num, sgn, fmt, rank, rel, shrink, count, odo, wait } from "/web/kit.js";
+import { h, esc, vars, num, sgn, fmt, places, rank, rel, shrink, count, odo, wait } from "/web/kit.js";
 
 export const points = {
   small(el, c) {
-    const side = c.other !== "large" && /links|rechts/.test(c.template), tight = side || c.width / c.groups.length < 380;
+    const side = /links|rechts/.test(c.template), tight = side || c.width / c.groups.length < 380;
     const strip = h(`<div class="strip ${tight ? "tight" : ""}"></div>`);
     el.append(strip);
     const segs = c.groups.map((g, i) => {
-      const seg = h(`<div class="seg" style="${vars(g, i)}"><div class="nm">${esc(g.name)}</div><div class="pt"></div></div>`);
+      const seg = h(`<div class="seg" data-morph="card stretch" style="${vars(g, i)}"><div class="nm"><span data-morph="name">${esc(g.name)}</span></div><div class="pt" data-morph="points"></div></div>`);
       strip.append(seg);
       odo(seg.querySelector(".pt"), g.points);
       return seg;
@@ -39,7 +39,7 @@ export const points = {
     const cols = h('<div class="cols"></div>');
     el.append(cols);
     const col = c.groups.map((g, i) => {
-      const e = h(`<div class="col" style="${vars(g, i)}"><div class="num">${num(g.points)}</div><div class="grow"></div><div class="foot"><div class="nm">${esc(g.name)}</div></div></div>`);
+      const e = h(`<div class="col" style="${vars(g, i)}"><div class="num" data-morph="points">${num(g.points)}</div><div class="body" data-morph="card stretch"><div class="grow"></div><div class="foot"><div class="nm"><span data-morph="name">${esc(g.name)}</span></div></div></div></div>`);
       cols.append(e);
       return e;
     });
@@ -81,34 +81,36 @@ export const points = {
 
 export const timer = {
   small(el, c) {
-    const box = h('<div class="tbox"><div class="line"></div><span></span></div>'), text = box.querySelector("span");
+    const box = h('<div class="tbox" data-morph="box"><div class="line"></div><span></span></div>'), text = box.querySelector("span");
     el.append(box);
-    let ended;
+    let shown;
     return {
       tick({ s, frac, beat }) {
         if (s) text.textContent = fmt(s);
-        if (ended !== !s) {
-          ended = !s;
-          if (ended) text.textContent = c.texts.end;
+        if (shown !== places(s)) {
+          shown = places(s);
+          if (!s) text.textContent = c.texts.end;
           shrink(text, 92);
         }
         box.querySelector(".line").style.transform = `scaleX(${frac})`;
-        box.classList.toggle("tock", ended || beat);
+        box.classList.toggle("tock", !s || beat);
       },
     };
   },
 
   large(el, c) {
     // Zwei gleiche Ebenen: die helle sinkt mit der Restzeit nach unten und gibt die dunkle frei.
-    const faces = ["lo", "hi"].map(name => h(`<div class="full ${name}"><div class="tx"></div><div class="tm"></div></div>`));
-    el.append(...faces);
-    let ended;
+    const faces = ["lo", "hi"].map(name => h(`<div class="full ${name}"><div class="free"><div class="tx"></div><div class="tm"></div></div></div>`));
+    const stage = h('<div class="stage" data-morph="box"></div>');
+    stage.append(...faces);
+    el.append(stage);
+    let shown;
     return {
       tick({ s, frac, beat }) {
         for (const face of faces) {
           const time = face.querySelector(".tm");
           if (s) time.textContent = fmt(s);
-          if (ended !== !s) {
+          if (shown !== places(s)) {
             face.querySelector(".tx").textContent = s ? c.texts.timer : "";
             if (!s) time.textContent = c.texts.end;
             shrink(face.querySelector(".tx"), 100);
@@ -116,9 +118,10 @@ export const timer = {
           }
           face.classList.toggle("beat", beat);
         }
-        ended = !s;
-        faces[1].style.clipPath = `inset(${(1 - frac) * 100}% 0 0 0)`;
-        if (ended) faces[1].style.clipPath = "none";
+        shown = places(s);
+        const light = s ? frac * 100 : 100;
+        faces[0].style.clipPath = `inset(0 0 ${Math.max(0, light - .1)}% 0)`;
+        faces[1].style.clipPath = `inset(${100 - light}% 0 0 0)`;
       },
     };
   },
