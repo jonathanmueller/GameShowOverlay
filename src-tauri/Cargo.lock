@@ -1258,6 +1258,8 @@ dependencies = [
  "getrandom 0.3.4",
  "image",
  "local-ip-address",
+ "objc2-app-kit",
+ "objc2-quartz-core",
  "qrcode",
  "rust-embed",
  "serde",

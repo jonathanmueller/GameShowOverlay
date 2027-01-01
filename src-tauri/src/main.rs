@@ -3,6 +3,8 @@
 mod capture;
 mod designs;
 mod host;
+#[cfg(target_os = "macos")]
+mod mac;
 mod overlay;
 mod screens;
 mod server;
@@ -25,6 +27,9 @@ fn main() {
     }
     let app = builder
         .setup(|app| {
+            // Nur ein Symbol in der Menüleiste, keins im Dock. Sonst käme die Anzeige nicht über fremde Vollbilder.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle().clone();
             let hub = tauri::async_runtime::block_on(server::start(handle.clone()))?;
             let port = hub.port;
@@ -40,9 +45,11 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("GameShowOverlay konnte nicht starten");
 
-    app.run(|app, event| {
-        if let RunEvent::Exit = event {
-            app.state::<Arc<server::Hub>>().save();
-        }
+    app.run(|app, event| match event {
+        RunEvent::Exit => app.state::<Arc<server::Hub>>().save(),
+        // macOS startet eine laufende App kein zweites Mal, sondern meldet sich hier.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => host::reveal(app),
+        _ => {}
     });
 }

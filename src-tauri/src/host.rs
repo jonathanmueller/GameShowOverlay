@@ -1,13 +1,16 @@
 //! Das Symbol neben der Uhr und darüber ein randloses Feld mit QR-Code und PIN. Es schließt sich,
 //! sobald man woanders hinklickt. Beendet wird über das Menü des Symbols.
 
-use crate::{screens, server::Hub};
+use crate::{
+    screens::{self, native},
+    server::Hub,
+};
 use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
+    AppHandle, Manager, Monitor, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
     menu::{CheckMenuItemBuilder, Menu, MenuBuilder, SubmenuBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::{Color, PageLoadEvent},
@@ -23,9 +26,14 @@ static CLOSED: Mutex<Option<Instant>> = Mutex::new(None);
 const SAME_CLICK: Duration = Duration::from_millis(400);
 
 pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
-    TrayIconBuilder::with_id(TRAY)
-        .icon(app.default_window_icon().expect("Programmsymbol").clone())
-        .tooltip("GameShowOverlay")
+    // In der Menüleiste von macOS sind Symbole einfarbig, das System färbt sie passend zu Hell und Dunkel.
+    let tray = TrayIconBuilder::with_id(TRAY);
+    let tray = if cfg!(target_os = "macos") {
+        tray.icon_templated(tauri::include_image!("icons/menubar.png"))
+    } else {
+        tray.icon(app.default_window_icon().expect("Programmsymbol").clone())
+    };
+    tray.tooltip("GameShowOverlay")
         .menu(&menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -47,13 +55,16 @@ pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event
                 && CLOSED.lock().unwrap().is_none_or(|at| at.elapsed() > SAME_CLICK)
             {
-                reveal(tray.app_handle());
+                let app = tray.app_handle();
+                // Auf macOS nimmt ein Klick auf das Symbol dem Feld nicht unbedingt den Fokus, es kann noch offen sein.
+                let open = app.get_webview_window(LABEL).is_some_and(|w| w.is_visible().unwrap_or(false));
+                if cfg!(target_os = "macos") && open { hide(app) } else { reveal(app) }
             }
         })
         .build(app)?;
 
     let url = format!("http://127.0.0.1:{port}/host").parse().expect("gültige Adresse");
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
+    let _window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("GameShowOverlay")
         .inner_size(340.0, 540.0)
         .resizable(false)
@@ -70,6 +81,12 @@ pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
             }
         })
         .build()?;
+    // Sonst läge es unter der Anzeige, wenn es nur einen Bildschirm gibt.
+    #[cfg(target_os = "macos")]
+    {
+        crate::mac::raise(&_window)?;
+        crate::mac::round(&_window)?;
+    }
     Ok(())
 }
 
@@ -113,6 +130,13 @@ pub fn hide(app: &AppHandle) {
     }
 }
 
+/// Schließt das Feld von Hand. macOS gibt den Fokus nur so an das Programm davor zurück.
+pub fn close(app: &AppHandle) {
+    hide(app);
+    #[cfg(target_os = "macos")]
+    let _ = app.hide();
+}
+
 pub fn on_event(window: &Window, event: &WindowEvent) {
     if window.label() != LABEL {
         return;
@@ -131,29 +155,33 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
 /// Mittig über das Symbol, am Rand der Taskleiste. Nie auf dem Bildschirm mit der Anzeige,
 /// solange es noch einen anderen gibt: die PIN gehört dort nicht hin.
 fn place(window: &WebviewWindow) -> tauri::Result<()> {
-    let shown = window.state::<Arc<Hub>>().screen().map(|s| PhysicalPosition::new(s.x, s.y));
+    let shown = window.state::<Arc<Hub>>().screen().map(|s| (s.x, s.y));
+    let corner = |m: &Monitor| (native(m.position().x, m.scale_factor()), native(m.position().y, m.scale_factor()));
     let primary = window.primary_monitor()?;
     let others = window.available_monitors()?;
-    let Some(screen) = primary.iter().chain(&others).find(|m| Some(*m.position()) != shown).or(primary.as_ref()) else {
+    let Some(screen) = primary.iter().chain(&others).find(|m| Some(corner(m)) != shown).or(primary.as_ref()) else {
         return Ok(());
     };
-    let area = screen.work_area();
+    let (area, scale) = (screen.work_area(), screen.scale_factor());
+    let (area_x, area_y) = (native(area.position.x, scale), native(area.position.y, scale));
     // Auf einem Bildschirm mit anderer Skalierung ändert sich die Größe: erst hin, dann messen.
     if window.current_monitor()?.is_none_or(|m| m.position() != screen.position()) {
-        window.set_position(area.position)?;
+        window.set_position(screens::position(area_x, area_y))?;
     }
-    let size = window.inner_size()?;
+    let (size, own) = (window.inner_size()?, window.scale_factor()?);
+    let (width, height) = (native(size.width as i32, own), native(size.height as i32, own));
     // Unsichtbare Ränder, die Windows für den Schatten mitrechnet.
     let (outer, inner) = (window.outer_position()?, window.inner_position()?);
-    let gap = (12.0 * screen.scale_factor()) as i32;
-    let (left, top) = (area.position.x + gap, area.position.y + gap);
-    let right = area.position.x + area.size.width as i32 - size.width as i32 - gap;
-    let bottom = area.position.y + area.size.height as i32 - size.height as i32 - gap;
+    let (hidden_x, hidden_y) = (native(inner.x - outer.x, own), native(inner.y - outer.y, own));
+    let gap = native((12.0 * scale) as i32, scale);
+    let (left, top) = (area_x + gap, area_y + gap);
+    let right = area_x + native(area.size.width as i32, scale) - width - gap;
+    let bottom = area_y + native(area.size.height as i32, scale) - height - gap;
     let icon = window.app_handle().tray_by_id(TRAY).and_then(|tray| tray.rect().ok().flatten());
     let x = icon.map_or(right, |icon| {
-        let (pos, width) = (icon.position.to_physical::<i32>(1.0), icon.size.to_physical::<i32>(1.0).width);
-        pos.x + (width - size.width as i32) / 2
+        let (pos, size) = (icon.position.to_physical::<i32>(1.0), icon.size.to_physical::<i32>(1.0));
+        native(pos.x, scale) + (native(size.width, scale) - width) / 2
     });
     let y = if area.position.y > screen.position().y { top } else { bottom };
-    window.set_position(PhysicalPosition::new(x.min(right).max(left) - (inner.x - outer.x), y - (inner.y - outer.y)))
+    window.set_position(screens::position(x.min(right).max(left) - hidden_x, y - hidden_y))
 }

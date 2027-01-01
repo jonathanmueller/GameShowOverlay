@@ -1,4 +1,4 @@
-//! Designs: die mitgelieferten stecken in der .exe. Ein Ordner `designs/` daneben ergänzt sie ohne
+//! Designs: die mitgelieferten stecken im Programm. Ein Ordner `designs/` daneben ergänzt sie ohne
 //! Neubau. Liegt dort eine Datei mit gleichem Pfad, gilt sie statt der eingebauten.
 
 use crate::show::is_key;
@@ -31,7 +31,13 @@ pub struct Design {
 
 /// Ordner für eigene Designs. Es muss ihn nicht geben, er darf auch im laufenden Betrieb dazukommen.
 pub fn own_dir() -> PathBuf {
-    std::env::current_exe().unwrap_or_default().with_file_name("designs")
+    beside(&std::env::current_exe().unwrap_or_default())
+}
+
+/// Auf macOS liegt das Programm tief in `GameShowOverlay.app`, der Ordner gehört neben die App.
+fn beside(exe: &Path) -> PathBuf {
+    let app = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app"));
+    app.unwrap_or(exe).with_file_name("designs")
 }
 
 pub fn list(own: &Path) -> Vec<Design> {
@@ -64,6 +70,12 @@ fn read_own(own: &Path, path: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn eigene_designs_liegen_neben_dem_programm() {
+        assert_eq!(beside(Path::new("/x/game-show-overlay")), Path::new("/x/designs"));
+        assert_eq!(beside(Path::new("/x/GameShowOverlay.app/Contents/MacOS/game-show-overlay")), Path::new("/x/designs"));
+    }
 
     #[test]
     fn eigene_designs_ergaenzen_die_eingebauten() {

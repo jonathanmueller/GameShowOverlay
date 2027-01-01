@@ -1,10 +1,13 @@
 //! Welche Bildschirme es gibt und auf welchem die Anzeige liegt.
 
 use serde::{Deserialize, Serialize};
+use tauri::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize, Position, Size};
 
+/// Lage und Größe in der Einheit des Systems. Windows zählt überall Pixel. macOS zählt Punkte: dort hat
+/// jeder Bildschirm seine eigene Skalierung, und nur Punkte gelten über alle Bildschirme hinweg.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Screen {
-    /// Anschluss laut Windows, z.B. `\\.\DISPLAY2`. Kann sich beim Umstecken ändern.
+    /// Anschluss laut System, z.B. `\\.\DISPLAY2`. Kann sich beim Umstecken ändern.
     pub port: String,
     pub name: String,
     pub primary: bool,
@@ -41,7 +44,20 @@ impl Screen {
     }
 }
 
-/// Von links nach rechts.
+/// Rechnet Pixel von Tauri in die Einheit von [`Screen`] um.
+pub fn native(pixels: i32, scale: f64) -> i32 {
+    if cfg!(target_os = "macos") { (f64::from(pixels) / scale).round() as i32 } else { pixels }
+}
+
+pub fn position(x: i32, y: i32) -> Position {
+    if cfg!(target_os = "macos") { LogicalPosition::new(x, y).into() } else { PhysicalPosition::new(x, y).into() }
+}
+
+pub fn size(width: u32, height: u32) -> Size {
+    if cfg!(target_os = "macos") { LogicalSize::new(width, height).into() } else { PhysicalSize::new(width, height).into() }
+}
+
+/// Von links nach rechts. Auf macOS nur auf dem Hauptthread aufrufen.
 pub fn all() -> Vec<Screen> {
     let mut all: Vec<_> = xcap::Monitor::all().unwrap_or_default().iter().filter_map(|m| read(m).ok()).collect();
     all.sort_by_key(|s| (s.x, s.y));
@@ -50,7 +66,8 @@ pub fn all() -> Vec<Screen> {
 
 fn read(monitor: &xcap::Monitor) -> xcap::XCapResult<Screen> {
     let mut screen = Screen {
-        port: monitor.name()?,
+        // Auf macOS nennt name() nur das Modell, das ist bei gleichen Geräten nicht eindeutig.
+        port: if cfg!(target_os = "macos") { format!("Display {}", monitor.id()?) } else { monitor.name()? },
         name: String::new(),
         primary: monitor.is_primary()?,
         x: monitor.x()?,

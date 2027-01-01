@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>GameShowOverlay</string>
+  <key>CFBundleDisplayName</key><string>GameShowOverlay</string>
+  <key>CFBundleIdentifier</key><string>de.gameshowoverlay.app</string>
+  <key>CFBundleExecutable</key><string>game-show-overlay</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleDevelopmentRegion</key><string>de</string>
+  <!-- Die Version setzt bundle.sh aus tauri.conf.json. -->
+  <key>CFBundleShortVersionString</key><string>0</string>
+  <key>CFBundleVersion</key><string>0</string>
+  <!-- Ab hier kann WebKit die Übergänge der Anzeige (view-transition-class). -->
+  <key>LSMinimumSystemVersion</key><string>15.2</string>
+  <!-- Nur in der Menüleiste, nicht im Dock. -->
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <!-- Die Fenster laden ihre Seiten per http vom eigenen Server. -->
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict>
+</plist>

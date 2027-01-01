@@ -41,7 +41,7 @@ struct Web;
 pub struct Hub {
     app: AppHandle,
     store: Store,
-    /// Ordner für eigene Designs neben der .exe.
+    /// Ordner für eigene Designs neben dem Programm.
     designs: PathBuf,
     pub port: u16,
     /// Kennung dieses Programmstarts: offene Seiten laden sich nach einem Neustart selbst neu.
@@ -97,7 +97,8 @@ impl Hub {
 
     /// Öffnet die Steuerseite im Browser dieses PCs.
     pub fn open_control(&self) -> std::io::Result<()> {
-        std::process::Command::new("explorer").arg(format!("http://localhost:{}/", self.port)).spawn().map(drop)
+        let opener = if cfg!(target_os = "macos") { "open" } else { "explorer" };
+        std::process::Command::new(opener).arg(format!("http://localhost:{}/", self.port)).spawn().map(drop)
     }
 
     /// Prüft eine PIN. Nach fünf Fehlversuchen ist das Gerät kurz gesperrt.
@@ -339,10 +340,10 @@ async fn shot(State(hub): Shared) -> Response {
     let mut last = hub.shot.lock().await;
     if last.as_ref().is_none_or(|(at, _)| at.elapsed() > Duration::from_millis(700)) {
         let Some(window) = hub.app.get_webview_window(overlay::LABEL) else { return StatusCode::NOT_FOUND.into_response() };
-        let position = window.outer_position().unwrap_or_default();
+        let (x, y) = overlay::corner(&window).unwrap_or_default();
         let _ = window.set_content_protected(true);
         tokio::time::sleep(Duration::from_millis(60)).await;
-        let jpeg = tokio::task::spawn_blocking(move || capture::monitor_jpeg(position.x, position.y, 1280)).await;
+        let jpeg = tokio::task::spawn_blocking(move || capture::monitor_jpeg(x, y, 1280)).await;
         let _ = window.set_content_protected(false);
         match jpeg {
             Ok(Ok(bytes)) => *last = Some((Instant::now(), bytes)),
@@ -370,10 +371,18 @@ fn addresses() -> Vec<Ipv4Addr> {
     list
 }
 
+fn computer_name() -> Option<String> {
+    if !cfg!(target_os = "macos") {
+        return std::env::var("COMPUTERNAME").ok();
+    }
+    let output = std::process::Command::new("scutil").args(["--get", "LocalHostName"]).output().ok()?;
+    Some(String::from_utf8(output.stdout).ok()?.trim().to_string()).filter(|name| !name.is_empty())
+}
+
 /// Alle Wege zur Steuerseite. `name.local` bleibt auch in einem anderen WLAN gleich.
 fn hosts() -> Vec<String> {
     let mut hosts: Vec<String> = addresses().iter().map(Ipv4Addr::to_string).collect();
-    if let Ok(name) = std::env::var("COMPUTERNAME")
+    if let Some(name) = computer_name()
         && !hosts.is_empty()
     {
         hosts.push(format!("{}.local", name.to_lowercase()));
@@ -418,7 +427,7 @@ async fn host_pin(State(hub): Shared, Json(new): Json<NewPin>) -> StatusCode {
 }
 
 async fn host_close(State(hub): Shared) {
-    host::hide(&hub.app);
+    host::close(&hub.app);
 }
 
 async fn host_open(State(hub): Shared) -> StatusCode {
