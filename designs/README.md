@@ -6,7 +6,7 @@ Ein eigenes Design braucht keinen neuen Build: neben der `.exe` (auf macOS neben
 
 | Datei | Inhalt |
 | --- | --- |
-| `design.json` | `name`, `order` (Reihenfolge) und `templates` (Vorlagen mit `key` und `name`). Gleiche `key` wie in anderen Designs verwenden (`unten`, `oben`, `links`, `rechts`), dann bleibt die Vorlage beim Designwechsel erhalten |
+| `design.json` | `name`, `order` (Reihenfolge) und `templates` (Vorlagen mit `key` und `name`). Gleiche `key` wie in anderen Designs verwenden (`unten`, `oben`, `links`, `rechts`), dann bleibt die Vorlage beim Designwechsel erhalten. Mit `areas` lassen sich die Flächen einer Vorlage verschieben, siehe unten |
 | `design.css` | Aussehen. Es wirkt nur, solange das Design gewählt ist, andere Designs bleiben unberührt |
 | `design.js` | Exportiert `points` und `timer` mit je `small(el, c)` und `large(el, c)` |
 
@@ -18,11 +18,22 @@ Ein eigenes Design braucht keinen neuen Build: neben der `.exe` (auf macOS neben
 - `groups`: `name`, `color`, `points` (bei `award` schon der neue Stand)
 - `texts`: `timer` und `end`
 - `width`, `height`: Zeichenfläche in px. Die Breite ist 1920 bei 100 % Größe, die Höhe folgt dem Bildschirm (16:10 ergibt 1200). Deshalb an den Rändern ausrichten und keine feste Höhe annehmen.
+- `areas`: nur bei Vorlagen mit Flächen, je Name `x`, `y`, `w`, `h` in px
 - `template`: gewählte Vorlage, `other`: Zustand des anderen Elements (`off`, `small`, `large`)
 
 Klassen an der Ebene: `points` oder `timer`, `small` oder `large`, im kleinen Layout auch `tpl-<vorlage>` und `other-<zustand>`. Die kleinen Punkte bleiben neben dem großen Timer in ihrer Vorlage. Der kleine Timer bekommt neben großen Punkten keine Vorlage, sondern nur `other-large`.
 
 Der Inhalt des großen Timers gehört in ein Element mit der Klasse `free`. Es wird automatisch so verkleinert und verschoben, dass es die kleinen Punkte nicht überdeckt. Hintergründe bleiben außerhalb. Fehlt `free`, rückt die ganze Ansicht samt Hintergrund zur Seite. `var(--see)` ist die Deckkraft für den Hintergrund der großen Ansicht.
+
+## Flächen
+
+Hat eine Vorlage in `design.json` ein `areas`, lassen sich ihre Flächen auf der Steuerseite verschieben und in der Größe ändern. Die Angaben dort sind der Ausgangspunkt, je links, oben, Breite und Höhe in Prozent des Bildschirms:
+
+```json
+{ "key": "unten", "name": "Unten", "areas": { "points": [3, 80, 74, 15.5], "timer": [79, 80, 18, 15.5] } }
+```
+
+Statt `points` geht auch eine Fläche je Gruppe: `group-1` bis `group-8`, immer alle acht. Die Größe aus der Einrichtung gilt dann nicht, `small` füllt einfach die Flächen aus `c.areas`. Neben großen Punkten bekommt der kleine Timer keine Fläche. Als Vorlage eignet sich `frei/`.
 
 ## Übergänge
 

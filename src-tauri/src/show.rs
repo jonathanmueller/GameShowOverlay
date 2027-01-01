@@ -2,13 +2,19 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::time::Instant;
+use std::{collections::BTreeMap, time::Instant};
 
 const PALETTE: [&str; 8] = ["#e6194b", "#ffe119", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6"];
 const MIN_GROUPS: usize = 2;
 const MAX_GROUPS: usize = 8;
 const MAX_POINTS: i64 = 99_999;
 const MAX_CLOCK_MS: i64 = 99 * 60_000 + 59_000;
+const MIN_AREA: f64 = 5.0;
+const MAX_LAYOUTS: usize = 100;
+
+/// Flächen einer Vorlage nach Namen (`points`, `timer`, `group-1` bis `group-8`), je links, oben,
+/// Breite und Höhe in Prozent des Bildschirms.
+pub type Areas = BTreeMap<String, [f64; 4]>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -80,6 +86,8 @@ pub struct Show {
     pub design: String,
     /// Gewählte Vorlage, gilt für alle Designs. Kennt ein Design sie nicht, zeigt es seine erste.
     pub template: String,
+    /// Selbst gezogene Flächen je `design/vorlage`. Was fehlt, steht in der Vorlage.
+    pub areas: BTreeMap<String, Areas>,
     pub size: f64,
     pub opaque: bool,
     pub gong: bool,
@@ -98,6 +106,7 @@ impl Default for Show {
             timer: Mode::Off,
             design: "bauchbinde".into(),
             template: String::new(),
+            areas: BTreeMap::new(),
             size: 1.0,
             opaque: true,
             gong: true,
@@ -144,6 +153,8 @@ pub enum Command {
     Group { id: u32, name: Option<String>, color: Option<String> },
     AddGroup,
     RemoveGroup { id: u32 },
+    Area { layout: String, name: String, rect: [f64; 4] },
+    ResetAreas { layout: String },
 }
 
 impl Show {
@@ -218,6 +229,15 @@ impl Show {
                     self.groups.retain(|g| g.id != id);
                 }
             }
+            Command::Area { layout, name, rect } => {
+                let known = self.areas.contains_key(&layout) || self.areas.len() < MAX_LAYOUTS;
+                if known && is_layout(&layout) && is_area(&name) && rect.iter().all(|v| v.is_finite()) {
+                    self.areas.entry(layout).or_default().insert(name, inside(rect));
+                }
+            }
+            Command::ResetAreas { layout } => {
+                self.areas.remove(&layout);
+            }
         }
     }
 
@@ -267,6 +287,21 @@ impl Show {
 
 pub fn is_key(key: &str) -> bool {
     !key.is_empty() && key.len() <= 40 && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn is_layout(layout: &str) -> bool {
+    layout.split_once('/').is_some_and(|(design, template)| is_key(design) && is_key(template))
+}
+
+fn is_area(name: &str) -> bool {
+    let group = name.strip_prefix("group-").and_then(|n| n.parse().ok());
+    name == "points" || name == "timer" || group.is_some_and(|n| (1..=MAX_GROUPS).contains(&n))
+}
+
+/// Nicht zu klein und ganz auf dem Bildschirm.
+fn inside([x, y, w, h]: [f64; 4]) -> [f64; 4] {
+    let (w, h) = (w.clamp(MIN_AREA, 100.0), h.clamp(MIN_AREA, 100.0));
+    [x.clamp(0.0, 100.0 - w), y.clamp(0.0, 100.0 - h), w, h]
 }
 
 fn is_color(color: &str) -> bool {
@@ -370,6 +405,26 @@ mod tests {
         run(&mut s, t, r#"{"cmd":"setup","design":"feuerwerk","template":"../boese"}"#);
         assert_eq!((s.design.as_str(), s.template.as_str()), ("feuerwerk", "links"));
         assert_eq!((s.groups[0].color.as_str(), s.groups[0].name.as_str()), ("#e6194b", "Löwen"));
+    }
+
+    #[test]
+    fn flaechen_je_vorlage() {
+        let (mut s, t) = (Show::default(), Instant::now());
+        run(&mut s, t, r#"{"cmd":"area","layout":"frei/unten","name":"points","rect":[95,-4,20,1]}"#);
+        run(&mut s, t, r#"{"cmd":"area","layout":"frei/einzeln","name":"group-8","rect":[1,2,30,40]}"#);
+        for bad in [
+            r#"{"cmd":"area","layout":"frei","name":"points","rect":[0,0,50,50]}"#,
+            r#"{"cmd":"area","layout":"../x/y","name":"points","rect":[0,0,50,50]}"#,
+            r#"{"cmd":"area","layout":"frei/unten","name":"group-9","rect":[0,0,50,50]}"#,
+            r#"{"cmd":"area","layout":"frei/unten","name":"titel","rect":[0,0,50,50]}"#,
+        ] {
+            run(&mut s, t, bad);
+        }
+        assert_eq!(s.areas["frei/unten"], Areas::from([("points".into(), [80.0, 0.0, 20.0, 5.0])]));
+        let back: Show = serde_json::from_value(s.saved(t)).unwrap();
+        assert_eq!(back.areas, s.areas);
+        run(&mut s, t, r#"{"cmd":"resetAreas","layout":"frei/unten"}"#);
+        assert_eq!(s.areas.keys().collect::<Vec<_>>(), ["frei/einzeln"]);
     }
 
     #[test]

@@ -138,6 +138,34 @@ dialog h2 { font-size: 20px; text-align: center; }
 @keyframes rise { from { transform: translateY(100%); } }
 @keyframes dim { from { opacity: 0; } }
 
+/* ---------- Flächen verschieben: das Bild füllt den Bildschirm, so weit es geht ---------- */
+#areas { --edge: max(18px, env(safe-area-inset-left), env(safe-area-inset-right)); position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; background: var(--bg); overflow: hidden; }
+#areas { padding: calc(env(safe-area-inset-top) + 12px) var(--edge) calc(env(safe-area-inset-bottom) + 18px); }
+.standalone #areas { bottom: auto; height: 100vh; }
+#areas form { height: 100%; grid-template: auto minmax(0, 1fr) / 1fr 1fr; container-type: size; }
+#areas button.main { justify-self: end; }
+#areas-reset { justify-self: start; background: none; color: var(--hi); font-weight: 400; padding: 0 4px; }
+#stage {
+  --ratio: 1.6; position: relative; grid-column: 1 / -1; place-self: center; width: min(100cqw, (100cqh - 58px) * var(--ratio)); aspect-ratio: var(--ratio);
+  background: var(--card); touch-action: none;
+}
+#stage :is(img, iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; color-scheme: light; }
+#stage * { touch-action: none; }
+[data-area] { container-type: size; position: absolute; cursor: move; outline: none; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #0009; }
+[data-area]:focus { z-index: 1; box-shadow: 0 0 0 2px var(--hi), 0 0 0 3px #0009; }
+/* Die Ecken lassen sich vor allem von außen greifen, damit auch in kleinen Flächen die Mitte zum Verschieben bleibt. */
+[data-area] i { --x: min(10px, 25cqw); --y: min(10px, 25cqh); display: none; position: absolute; width: 40px; height: 40px; }
+[data-area]:focus i { display: block; }
+[data-area] i::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--hi); box-shadow: 0 0 0 1px #0009; }
+[data-area] :is(.nw, .sw) { left: calc(var(--x) - 40px); } [data-area] :is(.nw, .sw)::after { right: calc(var(--x) - 7px); }
+[data-area] :is(.ne, .se) { right: calc(var(--x) - 40px); } [data-area] :is(.ne, .se)::after { left: calc(var(--x) - 7px); }
+[data-area] :is(.nw, .ne) { top: calc(var(--y) - 40px); } [data-area] :is(.nw, .ne)::after { bottom: calc(var(--y) - 7px); }
+[data-area] :is(.sw, .se) { bottom: calc(var(--y) - 40px); } [data-area] :is(.sw, .se)::after { top: calc(var(--y) - 7px); }
+[data-area] :is(.nw, .se) { cursor: nwse-resize; } [data-area] :is(.ne, .sw) { cursor: nesw-resize; }
+.guide { position: absolute; z-index: 2; background: var(--hi); pointer-events: none; }
+.guide.x { top: 0; bottom: 0; width: 1px; }
+.guide.y { left: 0; right: 0; height: 1px; }
+
 .stepper { display: grid; grid-template-columns: 84px 1fr 84px; gap: 10px; }
 .stepper button { min-height: 72px; padding: 0; border-radius: 20px; background: var(--c); color: var(--ink); }
 .stepper svg { width: 34px; height: 34px; stroke-width: 2.600; }

@@ -64,6 +64,7 @@
       <section>
         <label class="cell line pick"><h3>Design</h3><span></span><svg class="ic"><use href="#i-updown"/></svg><select id="design"></select></label>
         <label class="cell line pick"><h3>Vorlage</h3><span></span><svg class="ic"><use href="#i-updown"/></svg><select id="template"></select></label>
+        <button id="arrange" class="cell link" hidden>Flächen verschieben</button>
         <label class="cell line"><h3>Größe</h3><input type="range" id="size" min="50" max="160" step="5"><output id="size-out"></output></label>
         <label class="cell line"><h3>Große Ansicht transparent</h3><input type="checkbox" id="clear" switch></label>
       </section>
@@ -121,6 +122,13 @@
       <div class="wheel" id="sec" tabindex="0" role="listbox" aria-label="Sekunden"></div><span>Sek.</span>
     </div>
     <button class="main" value="ok">Dauer einstellen</button>
+  </form>
+</dialog>
+<dialog id="areas">
+  <form method="dialog">
+    <button type="button" id="areas-reset">Zurücksetzen</button>
+    <button class="main">Fertig</button>
+    <div id="stage"><img alt=""><iframe title="Vorschau" tabindex="-1"></iframe><div class="guide x" hidden></div><div class="guide y" hidden></div></div>
   </form>
 </dialog>
 <dialog id="confirm">

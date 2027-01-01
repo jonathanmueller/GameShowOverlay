@@ -1,0 +1,18 @@
+@import "/designs/bauchbinde/design.css";
+
+.frei { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.frei .tile, .frei .clock { position: absolute; overflow: hidden; border-radius: 14px; animation: fr-auf .4s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes fr-auf { from { opacity: 0; transform: scale(.7); } }
+
+.frei .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--c); color: var(--ink); animation-delay: calc(var(--i) * 50ms); }
+.frei .tile .nm { flex: none; max-width: 90%; min-width: 0; overflow-x: clip; white-space: nowrap; line-height: 1.15; font-stretch: 75%; font-weight: 600; }
+.frei .tile .pt { display: flex; line-height: 1; transition: font-size .4s; }
+.frei .tile.row { flex-direction: row; justify-content: space-between; gap: var(--pad); padding: 0 var(--pad); }
+.frei .tile.row .nm { flex: 1; }
+.frei .plate { position: absolute; inset: 0; display: grid; place-items: center; background: #fff; color: #14161a; line-height: 1; white-space: nowrap; }
+
+.frei .clock { display: grid; place-items: center; background: #14161a; line-height: 1; }
+.frei .clock span { max-width: 92%; overflow-x: clip; white-space: nowrap; }
+.frei .clock .line { position: absolute; left: 0; bottom: 0; width: 100%; background: #fff; transform-origin: left; }
+.frei .clock.tock { background: #fff; color: #14161a; }
+.frei .clock.tock .line { background: #14161a; }

@@ -197,6 +197,138 @@ function editRow(g) {
   return row;
 }
 
+/** Gewähltes Design samt Vorlage, und deren Flächen in Prozent des Bildschirms, falls sie welche hat. */
+function look() {
+  const design = designs.find(d => d.key === S.design) ?? designs[0];
+  const template = design?.templates.find(t => t.key === S.template) ?? design?.templates[0];
+  const layout = `${design?.key}/${template?.key}`;
+  return { design, template, layout, areas: template?.areas && { ...template.areas, ...S.areas[layout] } };
+}
+
+/* ---------- Flächen: Rahmen über einem Bild des Bildschirms ---------- */
+
+const SMALLEST = 5, MARGIN = [3, 4.5];                       // in Prozent, waagerecht und senkrecht
+const SNAP = 7;                                              // so nah rastet eine Kante ein, in Pixeln auf dem Handy
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const stage = $("#stage");
+const held = new Map();                                      // was hier gerade gezogen wird, gilt vor dem zurückgemeldeten Stand
+
+/**
+ * Verschiebt eine Fläche auf einer Achse (0 waagerecht, 1 senkrecht) und rastet an Rändern, Mitte und anderen Flächen ein.
+ * edge: -1 zieht an der Kante links oder oben, 1 an der gegenüber, 0 bewegt das Ganze.
+ */
+function slide(rect, others, axis, edge, by, reach) {
+  const from = rect[axis], to = from + rect[axis + 2];
+  by = edge < 0 ? clamp(by, -from, to - SMALLEST - from) : edge ? clamp(by, from + SMALLEST - to, 100 - to) : clamp(by, -from, 100 - to);
+  const ends = others.map(r => [r[axis], r[axis] + r[axis + 2]]);
+  const lines = [0, MARGIN[axis], 50, 100 - MARGIN[axis], 100, ...ends.flat()];
+  const hits = [];
+  const aim = (at, goal, line) => { if (Math.abs(goal - at - by) < reach) hits.push({ by: goal - at, off: Math.abs(goal - at - by), line }); };
+  for (const line of lines) {
+    if (edge <= 0) aim(from, line, line);
+    if (edge >= 0) aim(to, line, line);
+  }
+  if (!edge) for (const line of [50, ...ends.map(([a, b]) => (a + b) / 2)]) aim((from + to) / 2, line, line);
+  else for (const [a, b] of ends) edge < 0 ? aim(from, to - (b - a)) : aim(to, from + (b - a)); // gleich groß wie eine andere
+  const fits = h => edge < 0 ? from + h.by >= 0 && to - from - h.by >= SMALLEST : to + h.by <= 100 && (edge ? to + h.by - from >= SMALLEST : from + h.by >= 0);
+  const hit = hits.filter(fits).sort((a, b) => a.off - b.off)[0];
+  if (hit) by = hit.by;
+  return { start: edge > 0 ? from : from + by, length: edge ? to - from + edge * by : to - from, line: hit?.line };
+}
+
+function frame(name) {
+  const box = el("div", { tabIndex: 0, role: "group" }, ...["nw", "ne", "sw", "se"].map(corner => el("i", { className: corner })));
+  box.dataset.area = name;
+  let sending, release;
+  const flush = () => { clearTimeout(sending); sending = null; send({ cmd: "area", layout: look().layout, name, rect: held.get(name) }); };
+  const put = rect => {
+    held.set(name, rect.map(v => Math.round(v * 100) / 100));
+    sending ??= setTimeout(flush, 50);
+    showAreas();
+  };
+  // Die letzten Rückmeldungen hinken noch hinterher.
+  const drop = () => { if (sending) flush(); clearTimeout(release); release = setTimeout(() => { held.delete(name); showAreas(); }, 600); };
+  const pull = (rect, [across, down], [x, y], snap) => {
+    const others = [...stage.querySelectorAll("[data-area]")].filter(o => o !== box).map(o => areaNow(o.dataset.area));
+    const axes = [[across, x, stage.clientWidth], [down, y, stage.clientHeight]].map(([edge, by, size], axis) =>
+      edge === null ? { start: rect[axis], length: rect[axis + 2] } : slide(rect, others, axis, edge, by / size * 100, snap / size * 100));
+    put([axes[0].start, axes[1].start, axes[0].length, axes[1].length]);
+    return axes.map(a => a.line);
+  };
+  box.onpointerdown = e => {
+    if (e.button || !e.isPrimary) return;
+    e.preventDefault();
+    clearTimeout(release);
+    const corner = e.target.className, rect = areaNow(name), from = [e.clientX, e.clientY];
+    const edges = corner ? [corner.includes("w") ? -1 : 1, corner.includes("n") ? -1 : 1] : [0, 0];
+    box.focus();
+    box.setPointerCapture(e.pointerId);
+    box.onpointermove = e => pull(rect, edges, [e.clientX - from[0], e.clientY - from[1]], SNAP).forEach(guide);
+    box.onpointerup = box.onpointercancel = () => {
+      box.onpointermove = box.onpointerup = box.onpointercancel = null;
+      [0, 1].forEach(axis => guide(undefined, axis));
+      if (held.has(name)) drop();
+    };
+  };
+  // Pfeiltasten verschieben, mit Umschalt ändern sie die Größe.
+  box.onkeydown = e => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    pull(areaNow(name), step.map(s => s ? +e.shiftKey : null), step.map(s => s * 3), 0);
+    drop();
+  };
+  return box;
+}
+
+const areaNow = name => held.get(name) ?? look().areas[name];
+function guide(at, axis) {
+  const line = stage.querySelector(axis ? ".guide.y" : ".guide.x");
+  line.hidden = at === undefined;
+  line.style[axis ? "top" : "left"] = at + "%";
+}
+
+function showAreas() {
+  if (!$("#areas").open) return;
+  const { layout, areas } = look();
+  if (!areas) return $("#areas").close();                    // jemand hat ein anderes Design gewählt
+  const names = Object.keys(areas).filter(n => !n.startsWith("group-") || S.groups[n.slice(6) - 1]);
+  const old = new Map([...stage.querySelectorAll("[data-area]")].map(box => [box.dataset.area, box]));
+  for (const [name, box] of old) if (!names.includes(name)) box.remove();
+  for (const name of names) {
+    const box = old.get(name) ?? stage.appendChild(frame(name)), [x, y, w, h] = areaNow(name);
+    box.ariaLabel = { points: "Punkte", timer: "Timer" }[name] ?? S.groups[name.slice(6) - 1].name;
+    box.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+  }
+  $("#areas-reset").disabled = !S.areas[layout];
+}
+
+$("#arrange").onclick = async () => {
+  const preview = stage.querySelector("iframe");
+  const closed = ask($("#areas"), () => { preview.src = "/overlay?edit"; showAreas(); stage.querySelector("[data-area]")?.focus(); });
+  watch();
+  await closed;
+  preview.removeAttribute("src");
+  held.clear();
+  stage.querySelectorAll("[data-area]").forEach(box => box.remove());
+};
+$("#areas-reset").onclick = async () => {
+  if (await confirmed("Flächen dieser Vorlage zurücksetzen?", "Zurücksetzen")) send({ cmd: "resetAreas", layout: look().layout });
+};
+
+/** Holt etwa einmal pro Sekunde ein neues Bild, solange die Flächen offen sind. */
+async function watch() {
+  while ($("#areas").open) {
+    const next = Object.assign(new Image(), { alt: "", src: "/api/shot?" + Date.now() });
+    const ok = !document.hidden && await next.decode().then(() => true, () => false);
+    if (ok) {
+      stage.querySelector("img").replaceWith(next);
+      stage.style.setProperty("--ratio", next.naturalWidth / next.naturalHeight);
+    }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
 async function loadDesigns() {
   designs = await (await fetch("/api/designs")).json();
   if (S) render(S);
@@ -216,8 +348,8 @@ function render(state) {
     face(size, large ? "shrink" : "grow", `${toggle.textContent} ${large ? "klein" : "groß"}`);
   }
 
-  const look = JSON.stringify(S.groups.map(g => [g.id, g.name, g.color]));
-  if (look !== rows) { rows = look; $("#groups").replaceChildren(...S.groups.map(groupRow)); }
+  const names = JSON.stringify(S.groups.map(g => [g.id, g.name, g.color]));
+  if (names !== rows) { rows = names; $("#groups").replaceChildren(...S.groups.map(groupRow)); }
   S.groups.forEach((g, i) => $("#groups").children[i].querySelector("b").textContent = num(g.points));
 
   const ids = S.groups.map(g => g.id).join();
@@ -231,13 +363,15 @@ function render(state) {
   $("#add").disabled = S.groups.length >= 8;
   $("#zero").disabled = S.groups.every(g => !g.points);
 
-  const design = designs.find(d => d.key === S.design) ?? designs[0];
+  const { design, template, areas } = look();
   if (design) {
-    const chosen = design.templates.find(t => t.key === S.template) ?? design.templates[0];
     choose($("#design"), designs, design.key);
-    choose($("#template"), design.templates, chosen?.key);
+    choose($("#template"), design.templates, template?.key);
     $("#template").parentElement.hidden = design.templates.length < 2;
   }
+  $("#arrange").hidden = !areas;
+  size.parentElement.hidden = !!areas;                       // dort bestimmen die Flächen die Größe
+  showAreas();
   $("#clear").checked = !S.opaque;
   fill(size, Math.round(S.size * 100));
   showSize();

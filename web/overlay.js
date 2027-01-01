@@ -5,7 +5,9 @@ import { wait } from "./kit.js";
 
 const WIDTH = 1920;                                          // logische Breite, die Höhe folgt dem Bildschirm
 const OTHER = { points: "timer", timer: "points" };
-const SOUND = new URLSearchParams(location.search).has("show"); // nur das echte Overlay macht Ton
+const query = new URLSearchParams(location.search);
+const SOUND = query.has("show");                             // nur das echte Overlay macht Ton
+const EDIT = query.has("edit");                              // Vorschau beim Verschieben der Flächen: zeigt immer beides klein
 
 let S, design, sheet, wasRunning = false, frameId = 0, work = Promise.resolve();
 const layers = { points: null, timer: null };
@@ -21,7 +23,7 @@ function load(key) {
     document.head.append(css);
     const [module, list] = await Promise.all([import(`/designs/${key}/design.js`), fetch("/api/designs").then(r => r.json()), ready]);
     await document.fonts.ready;
-    return { key, css, module, templates: list.find(d => d.key === key)?.templates.map(t => t.key) ?? [] };
+    return { key, css, module, templates: list.find(d => d.key === key)?.templates ?? [] };
   })().catch(async error => {
     console.error(error);
     loaded.delete(key);
@@ -40,7 +42,14 @@ function wear() {
   sheet.media = "all";
 }
 
-const template = (s = S, d = design) => d.templates.includes(s.template) ? s.template : d.templates[0];
+const template = (s = S, d = design) => d.templates.find(t => t.key === s.template) ?? d.templates[0];
+/** Flächen der Vorlage in Prozent des Bildschirms, selbst gezogene gehen vor. Die meisten Vorlagen haben keine. */
+function areas(s = S, d = design) {
+  const own = template(s, d);
+  return own?.areas && { ...own.areas, ...s.areas[`${d.key}/${own.key}`] };
+}
+/** Wo es Flächen gibt, bestimmen sie die Größe. */
+const zoom = (size, s = S, d = design) => size === "small" && !areas(s, d) ? s.size : 1;
 
 const tagged = el => [...el.querySelectorAll("[data-morph]")];
 
@@ -120,9 +129,10 @@ const placed = (k, s = S) => mode(k, s) === "small" && !(k === "timer" && mode("
 /** Woran man erkennt, ob eine Ebene wandern muss (place) oder nur neu gezeichnet wird (content). */
 function sign(k, s, d) {
   const size = mode(k, s), small = size === "small";
+  const own = Object.entries(placed(k, s) && areas(s, d) || {}).filter(([name]) => (name === "timer") === (k === "timer"));
   return size === "off" ? null : {
-    place: [d.key, size, placed(k, s) && template(s, d), small && mode(OTHER[k], s)].join(),
-    content: JSON.stringify([innerWidth, innerHeight, small && s.size, k === "timer" ? s.texts : s.groups.map(g => [g.id, g.name, g.color])]),
+    place: [d.key, size, placed(k, s) && template(s, d)?.key, small && mode(OTHER[k], s)].join(),
+    content: JSON.stringify([innerWidth, innerHeight, zoom(size, s, d), own, k === "timer" ? s.texts : s.groups.map(g => [g.id, g.name, g.color])]),
   };
 }
 const scene = (s, d) => JSON.stringify([sign("points", s, d), sign("timer", s, d)]);
@@ -139,19 +149,34 @@ function extent(el, intro = []) {
   };
 }
 
+/** Belegter Platz auf dem Bildschirm: jede Fläche einzeln, ohne Flächen die Ebene im Ganzen. */
+function taken({ el, ctx, scale }, intro) {
+  if (!ctx.areas) return [extent(el, intro)];
+  const rects = ctx.areas.points ? [ctx.areas.points] : ctx.groups.map((_, i) => ctx.areas[`group-${i + 1}`]);
+  return rects.map(r => ({ left: r.x * scale, right: (r.x + r.w) * scale, top: r.y * scale, bottom: (r.y + r.h) * scale }));
+}
+
+/** Der freie Platz, in den das verkleinerte Bild am größten hineinpasst. */
+function largestGap(blocks, W, H, gap) {
+  let best = { k: 0 };
+  for (const x of [0, ...blocks.map(b => b.right + gap)]) for (const y of [0, ...blocks.map(b => b.bottom + gap)])
+    for (const right of [W, ...blocks.map(b => b.left - gap)]) for (const bottom of [H, ...blocks.map(b => b.top - gap)]) {
+      const w = right - x, h = bottom - y, k = Math.min(w / W, h / H);
+      if (k < best.k || (k === best.k && w * h <= best.w * best.h)) continue;
+      if (k > 0 && !blocks.some(b => b.left < right && b.right > x && b.top < bottom && b.bottom > y)) best = { x, y, w, h, k };
+    }
+  return best;
+}
+
 /** Der große Timer (.free) rückt in den Platz, den die kleinen Punkte frei lassen, egal wo sie stehen. Ohne .free die ganze Ebene. */
 function makeRoom() {
   const { timer, points } = layers;
   if (mode("timer") !== "large" || !timer) return;
   let fit = "none";
   if (points) {
-    const W = innerWidth, H = innerHeight, gap = W / 60, box = points.extent;
-    // Die Seite freigeben, an der am wenigsten verloren geht.
-    const [x, y, w, h] = [
-      [0, 0, W, box.top - gap], [0, box.bottom + gap, W, H - box.bottom - gap],
-      [0, 0, box.left - gap, H], [box.right + gap, 0, W - box.right - gap, H],
-    ].reduce((best, r) => r[2] * r[3] > best[2] * best[3] ? r : best);
-    const k = Math.max(.1, Math.min(w / W, h / H)), unit = WIDTH / W;
+    const W = innerWidth, H = innerHeight, room = largestGap(points.taken, W, H, W / 60);
+    // Ist kaum etwas frei, bleibt der Timer groß und liegt dahinter.
+    const { x, y, w, h, k } = room.k > .1 ? room : { x: 0, y: 0, w: W, h: H, k: 1 }, unit = WIDTH / W;
     fit = `translate(${(x + (w - W * k) / 2) * unit}px, ${(y + (h - H * k) / 2) * unit}px) scale(${k})`;
   }
   if (timer.el.querySelector(".free")) timer.el.style.setProperty("--fit", fit);
@@ -160,15 +185,17 @@ function makeRoom() {
 
 /** how: "enter" mit Auftritt, "morph" aus der alten Ebene heraus, "quiet" sofort an Ort und Stelle. */
 function mount(k, how, sign) {
-  const old = layers[k], size = mode(k), scale = innerWidth / WIDTH * (size === "small" ? S.size : 1);
+  const old = layers[k], size = mode(k), scale = innerWidth / WIDTH * zoom(size);
   const ctx = {
     groups: S.groups.map(g => ({ ...g })),
     texts: S.texts,
     width: innerWidth / scale,
     height: innerHeight / scale,
-    template: template(),
+    template: template()?.key,
     other: mode(OTHER[k]),
   };
+  const own = placed(k) && areas(), part = { x: ctx.width / 100, y: ctx.height / 100 };
+  if (own) ctx.areas = Object.fromEntries(Object.entries(own).map(([name, [x, y, w, h]]) => [name, { x: x * part.x, y: y * part.y, w: w * part.x, h: h * part.y }]));
   const el = document.createElement("div");
   el.className = `layer ${design.key} ${k} ${size} still`;
   if (size === "small") el.classList.add(`other-${ctx.other}`);
@@ -177,7 +204,7 @@ function mount(k, how, sign) {
   document.body.append(el);
   const api = design.module[k][size](el, ctx);
   const intro = el.getAnimations({ subtree: true }).filter(a => a instanceof CSSAnimation && a.effect.getComputedTiming().iterations !== Infinity);
-  layers[k] = { ...sign, css: design.css, el, scale, ctx, api, intro, timing: intro.map(a => a.effect.getTiming()), extent: extent(el, intro), busy: new Set() };
+  layers[k] = { ...sign, css: design.css, el, scale, ctx, api, intro, timing: intro.map(a => a.effect.getTiming()), taken: taken({ el, ctx, scale }, intro), busy: new Set() };
   if (how === "quiet") {
     intro.forEach(a => a.finish());
     old?.el.remove();
@@ -217,7 +244,7 @@ const isLarge = layer => !!layer?.el.classList.contains("large");
 function findUnder(under) {
   const { timer, points } = layers;
   if (!isLarge(timer) || !points || isLarge(points)) return;
-  for (const e of tagged(timer.el)) if (overlap(e.getBoundingClientRect(), points.extent)) under.add(e.dataset.morph.split(" ")[0]);
+  for (const e of tagged(timer.el)) if (points.taken.some(r => overlap(e.getBoundingClientRect(), r))) under.add(e.dataset.morph.split(" ")[0]);
 }
 
 /**
@@ -275,7 +302,7 @@ function award(i) {
   Promise.resolve(layer.api.award(i, amount)).catch(console.error).then(() => {
     layer.busy.delete(i);
     if (layers.points !== layer) return;
-    layer.extent = extent(layer.el); // wer jetzt führt, steht oft etwas vor
+    layer.taken = taken(layer); // wer jetzt führt, steht oft etwas vor
     makeRoom();
     award(i);
   });
@@ -336,6 +363,6 @@ function frame() {
 
 // Nacheinander und immer mit dem neuesten Stand, weil das Laden eines Designs kurz dauert.
 let latest;
-const enqueue = state => { latest = state; work = work.then(() => update(latest)).catch(console.error); };
+const enqueue = state => { latest = EDIT ? { ...state, visible: true, points: "small", timer: "small" } : state; work = work.then(() => update(latest)).catch(console.error); };
 connect(enqueue);
 addEventListener("resize", () => latest && enqueue(latest));

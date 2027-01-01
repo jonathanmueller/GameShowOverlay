@@ -1,7 +1,7 @@
 //! Designs: die mitgelieferten stecken im Programm. Ein Ordner `designs/` daneben ergänzt sie ohne
 //! Neubau. Liegt dort eine Datei mit gleichem Pfad, gilt sie statt der eingebauten.
 
-use crate::show::is_key;
+use crate::show::{Areas, is_key};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -17,6 +17,9 @@ struct Builtin;
 pub struct Template {
     key: String,
     name: String,
+    /// Hat sie Flächen, lassen die sich auf der Steuerseite verschieben.
+    #[serde(default, skip_serializing_if = "Areas::is_empty")]
+    areas: Areas,
 }
 
 #[derive(Deserialize, Serialize)]

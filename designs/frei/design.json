@@ -1,0 +1,21 @@
+{
+  "name": "Freie Flächen",
+  "order": 2,
+  "templates": [
+    { "key": "unten", "name": "Unten", "areas": { "points": [3, 80, 74, 15.5], "timer": [79, 80, 18, 15.5] } },
+    { "key": "oben", "name": "Oben", "areas": { "points": [3, 4.5, 74, 15.5], "timer": [79, 4.5, 18, 15.5] } },
+    { "key": "links", "name": "Links", "areas": { "points": [3, 4.5, 15, 73], "timer": [3, 80, 15, 15.5] } },
+    { "key": "rechts", "name": "Rechts", "areas": { "points": [82, 4.5, 15, 73], "timer": [82, 80, 15, 15.5] } },
+    {
+      "key": "einzeln",
+      "name": "Gruppen einzeln",
+      "areas": {
+        "group-1": [3, 23, 15, 16], "group-2": [82, 23, 15, 16],
+        "group-3": [3, 42, 15, 16], "group-4": [82, 42, 15, 16],
+        "group-5": [3, 61, 15, 16], "group-6": [82, 61, 15, 16],
+        "group-7": [3, 80, 15, 16], "group-8": [82, 80, 15, 16],
+        "timer": [41, 4.5, 18, 15.5]
+      }
+    }
+  ]
+}
