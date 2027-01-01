@@ -5,6 +5,7 @@
     "dev": "npx --yes @tauri-apps/cli@2 dev",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml && cargo build --manifest-path src-tauri/Cargo.toml && npm run test:ui",
     "test:ui": "node --test \"tests/*.test.mjs\"",
+    "check": "node .claude/skills/overlay-design/check.mjs",
     "build": "cargo build --release --manifest-path src-tauri/Cargo.toml",
     "swap": "node scripts/swap.mjs"
   }

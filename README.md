@@ -23,6 +23,7 @@ Nötig sind [Rust](https://rustup.rs) samt den Build-Tools des Betriebssystems u
 ```sh
 npm run dev         # startet die Debug-Version, nach jeder Änderung neu
 npm test            # alle Tests, die der Bedienung in einem unsichtbaren Edge oder Chrome
+npm run check frei  # misst das Design "frei" nach und legt Bilder davon ab
 npm run build       # fertiges Programm in src-tauri/target/release/
 npm run swap        # baut es und ersetzt damit das laufende Programm (nur Windows)
 ```
