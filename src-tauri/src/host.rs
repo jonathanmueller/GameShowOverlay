@@ -118,13 +118,15 @@ pub fn reveal(app: &AppHandle) {
 }
 
 /// Die Seite meldet, wie hoch ihr Inhalt ist. Mit der ersten Meldung ist sie fertig geladen: dann
-/// erscheint das Feld beim Start einmal von selbst.
+/// erscheint das Feld beim Start einmal von selbst. Nicht in der Debug-Version, die startet beim Entwickeln ständig neu.
 pub fn fit(app: &AppHandle, height: f64) {
     static START: Once = Once::new();
     let Some(window) = app.get_webview_window(LABEL) else { return };
     let _ = window.set_size(LogicalSize::new(WIDTH, height));
     let _ = place(&window);
-    START.call_once(|| reveal(app));
+    if !cfg!(debug_assertions) {
+        START.call_once(|| reveal(app));
+    }
 }
 
 pub fn hide(app: &AppHandle) {

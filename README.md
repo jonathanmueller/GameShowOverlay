@@ -18,17 +18,19 @@ Die Standard-Designs sind eingebaut. Eigene kommen in einen Ordner `designs` neb
 
 ## Entwickeln
 
-Nötig ist [Rust](https://rustup.rs) samt den Build-Tools des Betriebssystems. Das fertige Programm liegt danach in `src-tauri/target/release/`. Auf macOS baut `src-tauri/macos/bundle.sh` daraus `dist/GameShowOverlay.app`.
+Nötig sind [Rust](https://rustup.rs) samt den Build-Tools des Betriebssystems und [Node](https://nodejs.org) ab Version 22.
 
 ```sh
-cd src-tauri
-cargo test
-cargo build --release
+npm run dev         # startet die Debug-Version, nach jeder Änderung neu
+npm test            # alle Tests, die der Bedienung in einem unsichtbaren Edge oder Chrome
+npm run build       # fertiges Programm in src-tauri/target/release/
+npm run swap        # baut es und ersetzt damit das laufende Programm (nur Windows)
 ```
 
 - `src-tauri/`: Programm und Webserver (Tauri)
 - `web/`: Steuerseite und Anzeige
 - `designs/`: mitgelieferte Designs
+- `tests/`: Tests der Bedienung
 
 ## Neue Version veröffentlichen
 

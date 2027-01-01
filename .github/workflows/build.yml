@@ -3,12 +3,14 @@ name: Build
 on:
   push:
     branches: [main]
-    # Nur, was im Programm oder im Release landet
+    # Nur, was im Programm oder im Release landet, und die Tests dazu
     paths:
       - .github/workflows/build.yml
       - CHANGELOG.md
       - designs/**
+      - package.json
       - src-tauri/**
+      - tests/**
       - web/**
   workflow_dispatch:
 
@@ -39,6 +41,11 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 7
+      # Erst nach dem Hochladen, damit man auch ein durchgefallenes Programm ansehen kann
+      - run: npm run test:ui
+        working-directory: .
+        env:
+          GSO_EXE: src-tauri/GameShowOverlay.exe
 
   macos:
     runs-on: macos-latest

@@ -39,9 +39,9 @@ const fill = (input, value) => { if (document.activeElement !== input) input.val
 
 /** Sendet beim Tippen leicht verzögert, beim Verlassen des Feldes sofort. */
 function typed(input, save, ms = 300) {
-  let timer, pending = false;
-  const flush = () => { clearTimeout(timer); if (pending) { pending = false; save(input.value); } };
-  input.addEventListener("input", () => { pending = true; clearTimeout(timer); timer = setTimeout(flush, ms); });
+  let timer, value = null; // gemerkt, denn ein Stand vom Programm kann das Feld vor dem Senden überschreiben
+  const flush = () => { clearTimeout(timer); if (value !== null) { save(value); value = null; } };
+  input.addEventListener("input", () => { value = input.value; clearTimeout(timer); timer = setTimeout(flush, ms); });
   input.addEventListener("blur", flush);
   return input;
 }

@@ -1,5 +1,5 @@
 //! Ein einziger Stand, automatisch gespeichert in %APPDATA%\GameShowOverlay\stand.json, auf macOS in
-//! ~/Library/Application Support/GameShowOverlay/stand.json.
+//! ~/Library/Application Support/GameShowOverlay/stand.json. Die Debug-Version hat daneben ihren eigenen in "GameShowOverlay Dev".
 
 use crate::{screens::Choice, show::Show};
 use serde::{Deserialize, Serialize};
@@ -40,7 +40,8 @@ impl Store {
     pub fn new() -> Self {
         let dir = std::env::var_os("GSO_DATA").map(PathBuf::from).unwrap_or_else(|| {
             let (home, sub) = if cfg!(target_os = "macos") { ("HOME", "Library/Application Support") } else { ("APPDATA", "") };
-            PathBuf::from(std::env::var_os(home).unwrap_or_default()).join(sub).join("GameShowOverlay")
+            let own = if cfg!(debug_assertions) { "GameShowOverlay Dev" } else { "GameShowOverlay" };
+            PathBuf::from(std::env::var_os(home).unwrap_or_default()).join(sub).join(own)
         });
         Self { file: dir.join("stand.json") }
     }
