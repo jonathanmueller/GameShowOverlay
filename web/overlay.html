@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>GameShowOverlay: Anzeige</title>
+<style>
+  *, ::before, ::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; cursor: default; user-select: none; }
+  .layer { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+  .layer.small { z-index: 2; }
+  .layer.large { z-index: 1; }
+  .layer.out { animation: layer-out .4s forwards; }
+  @keyframes layer-out { to { opacity: 0; } }
+  /* quiet: ohne Auftritt neu aufgebaut. still: nur die ersten Bilder, damit Zähler nicht losrollen. */
+  .layer.quiet, .layer.quiet * { animation-duration: 0s !important; animation-delay: 0s !important; }
+  .layer.still * { transition: none !important; }
+  .od { display: inline-block; height: 1em; overflow: hidden; line-height: 1; }
+  .od i { display: block; font-style: normal; transition: transform .8s cubic-bezier(.2, .9, .25, 1); }
+  .od b { display: block; height: 1em; font-weight: inherit; }
+</style>
+<body>
+<script type="module" src="/web/overlay.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>GameShowOverlay</title>
+<link rel="stylesheet" href="/web/base.css">
+<style>
+  body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 14px; padding: 22px; user-select: none; }
+  #qr { width: 264px; height: 264px; border-radius: 16px; background: #fff; }
+  #address { display: grid; gap: 6px; justify-items: center; }
+  #address button { min-height: 34px; background: none; border: 0; color: var(--dim); font-weight: 400; }
+  #address button[aria-pressed=true] { color: var(--text); font-weight: 700; font-size: 19px; }
+  form { display: flex; align-items: center; gap: 12px; }
+  #pin { width: 130px; font-size: 30px; font-weight: 700; text-align: center; letter-spacing: .2em; padding: 0 0 0 .2em; }
+  #open { width: 100%; }
+</style>
+<img id="qr" alt="QR-Code zur Steuerseite">
+<div id="address"></div>
+<form id="change">
+  <label for="pin">PIN</label>
+  <input id="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+  <button id="save" hidden>Ändern</button>
+</form>
+<button id="open" class="main">Steuerung öffnen</button>
+<script type="module">
+const $ = s => document.querySelector(s);
+let info, host;
+async function load() {
+  info = await (await fetch("/api/host")).json();
+  if (!info.hosts.includes(host)) host = info.hosts[0];
+  $("#pin").value = info.pin;
+  $("#save").hidden = true;
+  show();
+}
+function show() {
+  $("#qr").style.visibility = host ? "" : "hidden";
+  if (host) $("#qr").src = `/api/host/qr?host=${encodeURIComponent(host)}&pin=${info.pin}`;
+  $("#address").replaceChildren(...(host ? info.hosts : ["Kein Netzwerk"]).map(a => {
+    const b = document.createElement("button");
+    b.textContent = host ? `${a}:${info.port}` : a;
+    b.setAttribute("aria-pressed", a === host || !host);
+    b.onclick = () => { if (host) { host = a; show(); } };
+    return b;
+  }));
+}
+$("#pin").oninput = () => $("#save").hidden = $("#pin").value === info.pin;
+$("#change").onsubmit = async e => {
+  e.preventDefault();
+  await fetch("/api/host/pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: $("#pin").value }) });
+  load();
+};
+$("#open").onclick = () => fetch("/api/host/open", { method: "POST" });
+addEventListener("focus", () => { if ($("#save").hidden) load(); });
+load();
+</script>
+</html>
