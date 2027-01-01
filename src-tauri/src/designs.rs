@@ -1,8 +1,17 @@
-//! Designs: je ein Ordner in `designs/` neben der .exe. Neue Ordner werden ohne Neubau gefunden.
+//! Designs: die mitgelieferten stecken in der .exe. Ein Ordner `designs/` daneben ergänzt sie ohne
+//! Neubau. Liegt dort eine Datei mit gleichem Pfad, gilt sie statt der eingebauten.
 
 use crate::show::is_key;
 use serde::{Deserialize, Serialize};
-use std::{fs, path::{Path, PathBuf}};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(rust_embed::RustEmbed)]
+#[folder = "../designs"]
+struct Builtin;
 
 #[derive(Deserialize, Serialize)]
 pub struct Template {
@@ -20,19 +29,19 @@ pub struct Design {
     templates: Vec<Template>,
 }
 
-/// Sucht `designs/` neben der .exe und in den Ordnern darüber (beim Entwickeln liegt die .exe in target/).
-pub fn find_dir() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    exe.ancestors().skip(1).map(|dir| dir.join("designs")).find(|dir| dir.is_dir())
+/// Ordner für eigene Designs. Es muss ihn nicht geben, er darf auch im laufenden Betrieb dazukommen.
+pub fn own_dir() -> PathBuf {
+    std::env::current_exe().unwrap_or_default().with_file_name("designs")
 }
 
-pub fn list(dir: &Path) -> Vec<Design> {
-    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
-    let mut designs: Vec<Design> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let key = entry.file_name().into_string().ok().filter(|k| is_key(k))?;
-            let text = fs::read_to_string(entry.path().join("design.json")).ok()?;
+pub fn list(own: &Path) -> Vec<Design> {
+    let folders = fs::read_dir(own).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok());
+    let builtin = Builtin::iter().filter_map(|path| Some(path.split_once('/')?.0.to_string()));
+    let keys: BTreeSet<String> = folders.chain(builtin).filter(|key| is_key(key)).collect();
+    let mut designs: Vec<Design> = keys
+        .into_iter()
+        .filter_map(|key| {
+            let text = String::from_utf8(read(own, &format!("{key}/design.json"))?).ok()?;
             let design: Design = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
             Some(Design { key, ..design })
         })
@@ -41,9 +50,46 @@ pub fn list(dir: &Path) -> Vec<Design> {
     designs
 }
 
-/// Liest eine Datei eines Designs, aber nie etwas außerhalb des Design-Ordners.
-pub fn read(dir: &Path, path: &str) -> Option<Vec<u8>> {
-    let root = dir.canonicalize().ok()?;
+pub fn read(own: &Path, path: &str) -> Option<Vec<u8>> {
+    read_own(own, path).or_else(|| Some(Builtin::get(path)?.data.into_owned()))
+}
+
+/// Liest eine eigene Datei, aber nie etwas außerhalb des Design-Ordners.
+fn read_own(own: &Path, path: &str) -> Option<Vec<u8>> {
+    let root = own.canonicalize().ok()?;
     let file = root.join(path).canonicalize().ok()?;
     file.starts_with(&root).then(|| fs::read(file).ok())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eigene_designs_ergaenzen_die_eingebauten() {
+        let base = std::env::temp_dir().join(format!("gso-designs-{}", std::process::id()));
+        let own = base.join("designs");
+        let keys = || list(&own).into_iter().map(|d| d.key).collect::<Vec<_>>();
+        let builtin = keys();
+        assert!(builtin.contains(&"bauchbinde".into()) && !builtin.contains(&"neujahr-basis".into()));
+
+        for (path, text) in [
+            ("designs/eigenes/design.json", r#"{ "name": "Eigenes", "order": -1, "templates": [] }"#),
+            ("designs/bauchbinde/design.css", "eigen"),
+            ("designs/kaputt/design.json", "{"),
+            ("geheim.txt", "geheim"),
+        ] {
+            let file = base.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+        assert_eq!(keys()[0], "eigenes");
+        assert_eq!(keys()[1..], builtin);
+        assert_eq!(read(&own, "bauchbinde/design.css").unwrap(), b"eigen");
+        assert!(read(&own, "bauchbinde/design.js").unwrap().len() > 100);
+        for path in ["../geheim.txt", "eigenes/../../geheim.txt", "../src-tauri/Cargo.toml", "gibt/es/nicht"] {
+            assert!(read(&own, path).is_none(), "{path}");
+        }
+        fs::remove_dir_all(base).unwrap();
+    }
 }

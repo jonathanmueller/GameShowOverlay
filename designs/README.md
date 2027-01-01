@@ -1,6 +1,8 @@
 # Eigene Designs
 
-Jeder Ordner hier ist ein Design. Neuen Ordner anlegen, Steuerseite neu laden, fertig. Der Ordnername ist zugleich der CSS-Klassenname (nur `a-z`, `0-9` und `-`).
+Jeder Ordner hier ist ein Design und steckt fertig in der `.exe`.
+
+Ein eigenes Design braucht keinen neuen Build: neben der `.exe` einen Ordner `designs` anlegen, darin einen Ordner für das Design, Steuerseite neu laden, fertig. Der Ordnername ist zugleich der CSS-Klassenname (nur `a-z`, `0-9` und `-`). Liegt dort eine Datei mit gleichem Pfad wie hier, zum Beispiel `designs/bauchbinde/design.css`, gilt sie statt der eingebauten.
 
 | Datei | Inhalt |
 | --- | --- |

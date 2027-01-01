@@ -41,7 +41,8 @@ struct Web;
 pub struct Hub {
     app: AppHandle,
     store: Store,
-    designs: Option<PathBuf>,
+    /// Ordner für eigene Designs neben der .exe.
+    designs: PathBuf,
     pub port: u16,
     /// Kennung dieses Programmstarts: offene Seiten laden sich nach einem Neustart selbst neu.
     run: String,
@@ -141,7 +142,7 @@ pub async fn start(app: AppHandle) -> std::io::Result<Arc<Hub>> {
     let hub = Arc::new(Hub {
         app,
         store,
-        designs: designs::find_dir(),
+        designs: designs::own_dir(),
         port,
         run: SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis().to_string(),
         show: Mutex::new(show),
@@ -281,11 +282,11 @@ async fn manifest(State(hub): Shared) -> Response {
 }
 
 async fn design_list(State(hub): Shared) -> Json<Vec<designs::Design>> {
-    Json(hub.designs.as_deref().map(designs::list).unwrap_or_default())
+    Json(designs::list(&hub.designs))
 }
 
 async fn design_file(State(hub): Shared, UrlPath(path): UrlPath<String>) -> Response {
-    match hub.designs.as_deref().and_then(|dir| designs::read(dir, &path)) {
+    match designs::read(&hub.designs, &path) {
         Some(bytes) => ([(header::CONTENT_TYPE, mime(&path))], bytes).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
@@ -382,7 +383,7 @@ fn hosts() -> Vec<String> {
 
 async fn host_info(State(hub): Shared) -> Json<Value> {
     let pin = hub.access.lock().unwrap().pin.clone();
-    Json(json!({ "pin": pin, "port": hub.port, "hosts": hosts(), "designs": hub.designs.is_some() }))
+    Json(json!({ "pin": pin, "port": hub.port, "hosts": hosts() }))
 }
 
 #[derive(Deserialize)]
