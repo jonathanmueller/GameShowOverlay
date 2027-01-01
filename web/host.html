@@ -4,56 +4,108 @@
 <title>GameShowOverlay</title>
 <link rel="stylesheet" href="/web/base.css">
 <style>
-  /* So rundet Windows 11 das Feld selbst. */
-  #qr, #pin, button { border-radius: 8px; }
-  body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; background: var(--card); }
-  #qr { width: 256px; height: 256px; background: #fff; }
-  #address { display: grid; gap: 6px; justify-items: center; }
-  #address button { min-height: 34px; background: none; border: 0; color: var(--dim); font-weight: 400; }
-  #address button[aria-pressed=true] { color: var(--text); font-weight: 700; font-size: 19px; }
-  form { display: flex; align-items: center; gap: 12px; }
-  #pin { width: 130px; font-size: 30px; font-weight: 700; text-align: center; letter-spacing: .2em; padding: 0 0 0 .2em; }
-  #open { width: 100%; }
+  /* Eine Schriftgröße für alles, fett ist nur der Hauptknopf. */
+  :root { font-size: 14px; }
+  html { background: var(--card); overflow: hidden; }
+  body { display: grid; gap: 10px; padding: 22px; background: none; }
+  [hidden] { display: none !important; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  /* Etwas weniger als die 8 px, mit denen Windows 11 das Fenster rundet. */
+  #qr, #pin, select, button { border-radius: 6px; }
+  button, #pin, select { min-height: 34px; }
+  svg.ic { width: 18px; height: 18px; }
+  #qr { width: 100%; aspect-ratio: 1; background: #fff; }
+  .row > :is(label, span) { flex: none; width: 70px; }
+  #pin, .pick, #open { flex: 1; min-width: 0; }
+  #pin, select { padding: 0 10px; }
+  #save, #quit { width: 34px; padding: 0; }
+  #quit { color: var(--bad); }
+  #quit:hover { background: var(--fill-2); }
+  #save:disabled { background: var(--fill); color: var(--dim); opacity: .6; }
+  .pick { display: grid; grid-template-columns: 100%; align-items: center; }
+  .pick > * { grid-area: 1 / 1; }
+  .pick svg { justify-self: end; margin-right: 8px; color: var(--dim); pointer-events: none; }
+  select { width: 100%; padding-right: 28px; border: 0; appearance: none; background: var(--fill); color: inherit; font: inherit; text-overflow: ellipsis; cursor: pointer; }
+  select:enabled:hover, select:focus-visible { background: var(--fill-2); outline: none; }
+  select:disabled { opacity: 1; cursor: default; }
+  select:disabled + svg { visibility: hidden; }
+  /* Eigene Liste statt der von Edge, in der man Auswahl und Maus nicht unterscheiden kann.
+     Wo der Browser das nicht kann, kommt das Menü des Systems. */
+  @supports (appearance: base-select) {
+    select, ::picker(select) { appearance: base-select; }
+    select { display: block; line-height: 34px; white-space: nowrap; }
+    .pick select > button { all: unset; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    select::picker-icon { display: none; }
+    ::picker(select) { width: anchor-size(width); margin: 4px 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--fill); box-shadow: 0 6px 20px #000a; }
+    option { min-height: 30px; padding: 4px 6px; border-radius: 4px; line-height: 1.3; white-space: normal; }
+    option:hover, option:focus-visible { background: #545458; outline: none; }
+    option::checkmark { order: 1; height: 18px; margin-left: auto; content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23ffd60a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+  }
 </style>
 <img id="qr" alt="QR-Code zur Steuerseite">
-<div id="address"></div>
-<form id="change">
+<div class="pick"><select id="host" aria-label="Adresse"><button><selectedcontent></selectedcontent></button></select><svg class="ic" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></div>
+<form id="change" class="row">
   <label for="pin">PIN</label>
   <input id="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
-  <button id="save" hidden>Ändern</button>
+  <button id="save" class="main" aria-label="PIN ändern" title="PIN ändern" disabled><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
 </form>
-<button id="open" class="main">Steuerung öffnen</button>
+<div id="screen" class="row" hidden>
+  <span id="sl">Bildschirm</span>
+  <div class="pick"><select id="port" aria-labelledby="sl"><button><selectedcontent></selectedcontent></button></select><svg class="ic" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></div>
+</div>
+<div class="row">
+  <button id="open" class="main">Steuerung öffnen</button>
+  <button id="quit" aria-label="Beenden" title="Beenden"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v9M6.6 6.6a7.6 7.6 0 1 0 10.8 0"/></svg></button>
+</div>
 <script type="module">
 const $ = s => document.querySelector(s);
-let info, host;
-async function load() {
-  info = await (await fetch("/api/host")).json();
+const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+/** Tauscht nur die Einträge, der Knopf im Dropdown bleibt. */
+const fill = (select, options) => { select.length = 0; select.append(...options); };
+let info, host, seen, height;
+async function load(fresh) {
+  const text = await (await fetch("/api/host")).text();
+  if (!fresh && text === seen) return;
+  seen = text;
+  info = JSON.parse(text);
   if (!info.hosts.includes(host)) host = info.hosts[0];
-  $("#pin").value = info.pin;
-  $("#save").hidden = true;
+  if (fresh || $("#save").disabled) {
+    $("#pin").value = info.pin;
+    $("#save").disabled = true;
+  }
   show();
+  list();
+  if (height !== document.body.offsetHeight) post("/api/host/size", { height: height = document.body.offsetHeight });
 }
 function show() {
-  $("#qr").style.visibility = host ? "" : "hidden";
+  $("#qr").hidden = !host;
   if (host) $("#qr").src = `/api/host/qr?host=${encodeURIComponent(host)}&pin=${info.pin}`;
-  $("#address").replaceChildren(...(host ? info.hosts : ["Kein Netzwerk"]).map(a => {
-    const b = document.createElement("button");
-    b.textContent = host ? `${a}:${info.port}` : a;
-    b.setAttribute("aria-pressed", a === host || !host);
-    b.onclick = () => { if (host) { host = a; show(); } };
-    return b;
-  }));
+  fill($("#host"), host ? info.hosts.map(h => new Option(`${h}:${info.port}`, h, h === host, h === host)) : [new Option("Kein Netzwerk")]);
+  $("#host").disabled = info.hosts.length < 2;
 }
-$("#pin").oninput = () => $("#save").hidden = $("#pin").value === info.pin;
+$("#host").onchange = () => { host = $("#host").value; show(); };
+function list() {
+  $("#screen").hidden = info.screens.length < 2;
+  fill($("#port"), info.screens.map(s => new Option(s.name, s.port, s.current, s.current)));
+}
+$("#port").onchange = async () => { await post("/api/host/screen", { port: $("#port").value }); load(); };
+$("#pin").oninput = () => $("#save").disabled = $("#pin").value === info.pin || !$("#pin").checkValidity();
 $("#change").onsubmit = async e => {
   e.preventDefault();
-  await fetch("/api/host/pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: $("#pin").value }) });
-  load();
+  await post("/api/host/pin", { pin: $("#pin").value });
+  load(true);
 };
-$("#open").onclick = () => fetch("/api/host/open", { method: "POST" });
-// Mit jedem Öffnen frisch: das Netz kann gewechselt haben, eine angefangene PIN gilt nicht.
-addEventListener("focus", load);
-addEventListener("keydown", e => { if (e.key === "Escape") fetch("/api/host/close", { method: "POST" }); });
-load();
+$("#open").onclick = () => post("/api/host/open");
+$("#quit").onclick = () => post("/api/host/quit");
+// Mit jedem Öffnen frisch, eine angefangene PIN gilt dann nicht mehr. Solange das Feld offen ist,
+// zeigt es auch einen neu angesteckten Bildschirm.
+addEventListener("focus", () => load(true));
+setInterval(() => document.hasFocus() && load(), 1500);
+// Eine offene Liste wäre beim nächsten Öffnen noch da: neu eingehängt ist sie zu.
+addEventListener("blur", () => { for (const s of document.querySelectorAll("select")) s.parentNode.prepend(s); });
+// Bei offener Liste schließt Esc nur die Liste.
+const open = () => CSS.supports("selector(select:open)") && $("select:open");
+addEventListener("keydown", e => { if (e.key === "Escape" && !open()) post("/api/host/close"); });
+load(true);
 </script>
 </html>

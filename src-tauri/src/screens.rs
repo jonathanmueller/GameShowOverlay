@@ -35,7 +35,7 @@ impl Screen {
         self.port.trim_start_matches(|c: char| !c.is_ascii_digit())
     }
 
-    /// Name fürs Menü, bei gleichen Geräten mit Nummer.
+    /// Name für die Auswahl, bei gleichen Geräten mit Nummer.
     pub fn label(&self, all: &[Screen]) -> String {
         match all.iter().filter(|s| s.name == self.name).count() {
             0 | 1 => self.name.clone(),

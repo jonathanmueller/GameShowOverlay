@@ -1,24 +1,25 @@
-//! Das Symbol neben der Uhr und darüber ein randloses Feld mit QR-Code und PIN. Es schließt sich,
-//! sobald man woanders hinklickt. Beendet wird über das Menü des Symbols.
+//! Das Symbol neben der Uhr und darüber ein randloses Feld mit QR-Code, PIN, Bildschirm-Auswahl und
+//! „Beenden“. Es schließt sich, sobald man woanders hinklickt.
 
 use crate::{
     screens::{self, native},
     server::Hub,
 };
 use std::{
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, Once},
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Manager, Monitor, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
+    AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
     menu::{CheckMenuItemBuilder, Menu, MenuBuilder, SubmenuBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    webview::{Color, PageLoadEvent},
+    webview::Color,
 };
 
 const LABEL: &str = "host";
 const TRAY: &str = "tray";
 const SCREEN: &str = "screen:";
+const WIDTH: f64 = 288.0;
 
 /// Wann das Feld zuletzt zuging. Ein Klick auf das Symbol schließt es schon durch den Fokuswechsel
 /// und soll es dann nicht gleich wieder öffnen.
@@ -27,32 +28,32 @@ const SAME_CLICK: Duration = Duration::from_millis(400);
 
 pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
     // In der Menüleiste von macOS sind Symbole einfarbig, das System färbt sie passend zu Hell und Dunkel.
+    // Ein Rechtsklick-Menü ist nur unter Windows üblich, auf macOS öffnet jeder Klick das Feld.
     let tray = TrayIconBuilder::with_id(TRAY);
     let tray = if cfg!(target_os = "macos") {
         tray.icon_templated(tauri::include_image!("icons/menubar.png"))
     } else {
         tray.icon(app.default_window_icon().expect("Programmsymbol").clone())
+            .menu(&menu(app)?)
+            .show_menu_on_left_click(false)
+            .on_menu_event(|app, event| match event.id().as_ref() {
+                "host" => reveal(app),
+                "control" => {
+                    let _ = app.state::<Arc<Hub>>().open_control();
+                }
+                "quit" => app.exit(0),
+                id => {
+                    let port = id.strip_prefix(SCREEN);
+                    if let Some(screen) = screens::all().iter().find(|s| Some(s.port.as_str()) == port) {
+                        app.state::<Arc<Hub>>().choose_screen(screen);
+                    }
+                }
+            })
     };
     tray.tooltip("GameShowOverlay")
-        .menu(&menu(app)?)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "host" => reveal(app),
-            "control" => {
-                let _ = app.state::<Arc<Hub>>().open_control();
-            }
-            "quit" => app.exit(0),
-            id => {
-                let port = id.strip_prefix(SCREEN);
-                if let Some(screen) = screens::all().iter().find(|s| Some(s.port.as_str()) == port) {
-                    app.state::<Arc<Hub>>().choose_screen(screen);
-                }
-                // Auch ohne Änderung: Windows hat das Häkchen beim Klick umgeschaltet.
-                let _ = update_menu(app);
-            }
-        })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event
+            if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, .. } = event
+                && (button == MouseButton::Left || cfg!(target_os = "macos"))
                 && CLOSED.lock().unwrap().is_none_or(|at| at.elapsed() > SAME_CLICK)
             {
                 let app = tray.app_handle();
@@ -66,7 +67,7 @@ pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
     let url = format!("http://127.0.0.1:{port}/host").parse().expect("gültige Adresse");
     let _window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("GameShowOverlay")
-        .inner_size(340.0, 540.0)
+        .inner_size(WIDTH, 480.0)
         .resizable(false)
         .decorations(false)
         .always_on_top(true)
@@ -74,12 +75,6 @@ pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
         .visible(false)
         .background_color(Color(0x1c, 0x1c, 0x1e, 0xff))
         .additional_browser_args(crate::BROWSER_ARGS)
-        // Beim Start einmal zeigen, aber erst mit Inhalt.
-        .on_page_load(|window, page| {
-            if page.event() == PageLoadEvent::Finished {
-                reveal(window.app_handle());
-            }
-        })
         .build()?;
     // Sonst läge es unter der Anzeige, wenn es nur einen Bildschirm gibt.
     #[cfg(target_os = "macos")]
@@ -107,11 +102,11 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     menu.separator().text("quit", "Beenden").build()
 }
 
-/// Nach jeder Änderung an den Bildschirmen.
+/// Nach jeder Wahl und nach jeder Änderung an den Bildschirmen.
 pub fn update_menu(app: &AppHandle) -> tauri::Result<()> {
     match app.tray_by_id(TRAY) {
-        Some(tray) => tray.set_menu(Some(menu(app)?)),
-        None => Ok(()),
+        Some(tray) if !cfg!(target_os = "macos") => tray.set_menu(Some(menu(app)?)),
+        _ => Ok(()),
     }
 }
 
@@ -120,6 +115,16 @@ pub fn reveal(app: &AppHandle) {
     let _ = place(&window);
     let _ = window.show();
     let _ = window.set_focus();
+}
+
+/// Die Seite meldet, wie hoch ihr Inhalt ist. Mit der ersten Meldung ist sie fertig geladen: dann
+/// erscheint das Feld beim Start einmal von selbst.
+pub fn fit(app: &AppHandle, height: f64) {
+    static START: Once = Once::new();
+    let Some(window) = app.get_webview_window(LABEL) else { return };
+    let _ = window.set_size(LogicalSize::new(WIDTH, height));
+    let _ = place(&window);
+    START.call_once(|| reveal(app));
 }
 
 pub fn hide(app: &AppHandle) {
@@ -152,14 +157,9 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
     }
 }
 
-/// Mittig über das Symbol, am Rand der Taskleiste. Nie auf dem Bildschirm mit der Anzeige,
-/// solange es noch einen anderen gibt: die PIN gehört dort nicht hin.
+/// Mittig über das Symbol, am Rand der Taskleiste.
 fn place(window: &WebviewWindow) -> tauri::Result<()> {
-    let shown = window.state::<Arc<Hub>>().screen().map(|s| (s.x, s.y));
-    let corner = |m: &Monitor| (native(m.position().x, m.scale_factor()), native(m.position().y, m.scale_factor()));
-    let primary = window.primary_monitor()?;
-    let others = window.available_monitors()?;
-    let Some(screen) = primary.iter().chain(&others).find(|m| Some(corner(m)) != shown).or(primary.as_ref()) else {
+    let Some(screen) = window.primary_monitor()? else {
         return Ok(());
     };
     let (area, scale) = (screen.work_area(), screen.scale_factor());

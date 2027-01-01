@@ -27,7 +27,10 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 use tauri::{AppHandle, Manager};
-use tokio::{net::TcpListener, sync::watch};
+use tokio::{
+    net::TcpListener,
+    sync::{oneshot, watch},
+};
 
 const PORTS: std::ops::Range<u16> = 8480..8490;
 const COOKIE: &str = "gso";
@@ -92,6 +95,7 @@ impl Hub {
         if let Some(window) = self.app.get_webview_window(overlay::LABEL) {
             let _ = overlay::place(&window, screen);
         }
+        let _ = host::update_menu(&self.app);
         self.rev.send_modify(|n| *n += 1);
     }
 
@@ -171,6 +175,9 @@ pub async fn start(app: AppHandle) -> std::io::Result<Arc<Hub>> {
         .route("/api/host/pin", post(host_pin))
         .route("/api/host/open", post(host_open))
         .route("/api/host/close", post(host_close))
+        .route("/api/host/size", post(host_size))
+        .route("/api/host/screen", post(host_screen))
+        .route("/api/host/quit", post(host_quit))
         .layer(middleware::from_fn_with_state(hub.clone(), guard))
         .with_state(hub.clone())
         .into_make_service_with_connect_info::<SocketAddr>();
@@ -390,9 +397,24 @@ fn hosts() -> Vec<String> {
     hosts
 }
 
+/// Führt etwas auf dem Hauptthread aus. macOS kennt die Bildschirme nur dort.
+async fn on_main<T: Send + 'static>(hub: &Arc<Hub>, run: impl FnOnce(&Hub) -> T + Send + 'static) -> Option<T> {
+    let (send, receive) = oneshot::channel();
+    let inner = hub.clone();
+    let _ = hub.app.run_on_main_thread(move || {
+        let _ = send.send(run(&inner));
+    });
+    receive.await.ok()
+}
+
 async fn host_info(State(hub): Shared) -> Json<Value> {
     let pin = hub.access.lock().unwrap().pin.clone();
-    Json(json!({ "pin": pin, "port": hub.port, "hosts": hosts() }))
+    let screens = on_main(&hub, |hub| {
+        let (all, current) = (screens::all(), hub.screen());
+        let view = |s: &Screen| json!({ "port": s.port, "name": s.label(&all), "current": current.as_ref() == Some(s) });
+        all.iter().map(view).collect::<Vec<_>>()
+    });
+    Json(json!({ "pin": pin, "port": hub.port, "hosts": hosts(), "screens": screens.await.unwrap_or_default() }))
 }
 
 #[derive(Deserialize)]
@@ -424,6 +446,32 @@ async fn host_pin(State(hub): Shared, Json(new): Json<NewPin>) -> StatusCode {
     *hub.access.lock().unwrap() = Access::with_pin(new.pin);
     hub.rev.send_modify(|n| *n += 1);
     StatusCode::NO_CONTENT
+}
+
+#[derive(Deserialize)]
+struct NewScreen {
+    port: String,
+}
+
+async fn host_screen(State(hub): Shared, Json(new): Json<NewScreen>) -> StatusCode {
+    let found = on_main(&hub, move |hub| {
+        let screen = screens::all().into_iter().find(|s| s.port == new.port);
+        screen.map(|screen| hub.choose_screen(&screen)).is_some()
+    });
+    if found.await == Some(true) { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND }
+}
+
+#[derive(Deserialize)]
+struct NewSize {
+    height: f64,
+}
+
+async fn host_size(State(hub): Shared, Json(new): Json<NewSize>) {
+    on_main(&hub, move |hub| host::fit(&hub.app, new.height)).await;
+}
+
+async fn host_quit(State(hub): Shared) {
+    hub.app.exit(0);
 }
 
 async fn host_close(State(hub): Shared) {
