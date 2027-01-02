@@ -1,27 +1,11 @@
 // Oben hängen die Wimpel an einer Schnur, unten wehen sie an Masten.
-import { h, esc, vars, num, sgn, fmt, places, rel, count, wait } from "/web/kit.js";
+import { h, esc, vars, num, sgn, places, rel, fit, time, words, count, wait } from "/web/kit.js";
 
 document.fonts.add(await new FontFace("Wimpel", "url(/designs/wimpelkette/lilita-one.ttf)").load());
 
 /** Breite der breitesten Ziffer im Verhältnis zur Schriftgröße. */
 const DIGIT = .56;
 const rnd = (a, b) => a + Math.random() * (b - a);
-
-/** Verkleinert den Text, bis er in die Breite passt und höchstens high hoch ist. Anders als bei shrink darf er umbrechen. */
-function fit(el, size, high) {
-  const text = el.firstElementChild ?? el;
-  el.style.fontSize = size + "px";
-  while (size > 11 && (el.scrollWidth > el.clientWidth || text.offsetHeight > high)) el.style.fontSize = --size + "px";
-}
-
-/** Uhrzeit mit gleich breiten Ziffern, damit nichts zittert. */
-function time(el, s) {
-  const text = fmt(s);
-  if (el.dataset.t === text) return;
-  el.dataset.t = text;
-  el.innerHTML = [...text].map(x => `<span class="${x === ":" ? "co" : "di"}">${x}</span>`).join("");
-}
-function words(el, text) { el.dataset.t = ""; el.textContent = text; }
 
 /* ---------- Schnur, Wimpel und Masten ---------- */
 

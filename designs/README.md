@@ -49,4 +49,4 @@ Bewegt sich ein Teil mit `data-morph` dauerhaft, muss es während des Wechsels s
 
 ## Hilfen
 
-Hilfen wie `h`, `esc`, `shrink`, `odo` und `vars` liegen in `/web/kit.js`. Gruppennamen immer mit `esc()` einsetzen. Als Vorlage eignet sich `bauchbinde/`.
+Hilfen wie `h`, `esc`, `shrink`, `fit`, `time`, `odo` und `vars` liegen in `/web/kit.js`. Gruppennamen immer mit `esc()` einsetzen. Als Vorlage eignet sich `bauchbinde/`.

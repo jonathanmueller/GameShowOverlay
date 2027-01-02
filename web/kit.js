@@ -25,8 +25,25 @@ export function shrink(el, size) {
   while (size > 14 && el.scrollWidth > el.clientWidth + 1) el.style.fontSize = (size -= 2) + "px";
 }
 
+/** Verkleinert den Text, bis er in die Breite passt und höchstens high hoch ist. Anders als bei shrink darf er umbrechen. */
+export function fit(el, size, high) {
+  const text = el.firstElementChild ?? el;
+  el.style.fontSize = size + "px";
+  while (size > 11 && (el.scrollWidth > el.clientWidth || text.offsetHeight > high)) el.style.fontSize = --size + "px";
+}
+
 /** Stellen der Uhrzeit, 0 am Ende. Ändern sie sich, muss die Schriftgröße neu eingepasst werden. */
 export const places = s => s ? fmt(s).length : 0;
+
+/** Uhrzeit, in der jedes Zeichen ein eigenes Element ist: .di Ziffer, .co Doppelpunkt. Mit fester Breite zittert sie in keiner Schrift. */
+export function time(el, s) {
+  const text = fmt(s);
+  if (el.dataset.t === text) return;
+  el.dataset.t = text;
+  el.innerHTML = [...text].map(x => `<span class="${x === ":" ? "co" : "di"}">${x}</span>`).join("");
+}
+/** Text an der Stelle der Uhrzeit. */
+export function words(el, text) { el.dataset.t = ""; el.textContent = text; }
 
 /** Zählt eine Zahl hoch oder herunter. */
 export function count(el, to, ms = 600) {

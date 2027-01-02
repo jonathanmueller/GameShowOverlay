@@ -50,10 +50,14 @@ function tools() {
     turned: () => waiting.length > 0,
     release() { const all = waiting; waiting = null; all.forEach(a => a.play()); },
     /** Was man sieht, zum Vergleich mit einer frisch geladenen Seite. */
-    sight: () => qq(".layer").sort((a, b) => a.className < b.className ? -1 : 1).flatMap(l => [l.className, ...[...l.querySelectorAll("[data-morph]")].map(e => {
-      const r = e.getBoundingClientRect();
-      return [e.querySelector("[data-morph]") ? "" : e.textContent, r.x, r.y, r.width, r.height].map(v => typeof v === "number" ? Math.round(v) : v);
-    })]),
+    sight() {
+      document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).forEach(a => a.currentTime = 0); // was endlos schwingt, überall gleich
+      // text… vergibt die Anzeige erst bei einem Wechsel, siehe claim() in overlay.js
+      return qq(".layer").sort((a, b) => a.className < b.className ? -1 : 1).flatMap(l => [l.className, ...[...l.querySelectorAll('[data-morph]:not([data-morph^="text"])')].map(e => {
+        const r = e.getBoundingClientRect();
+        return [e.querySelector("[data-morph]") ? "" : e.textContent, r.x, r.y, r.width, r.height].map(v => typeof v === "number" ? Math.round(v) : v);
+      })]);
+    },
   });
 }
 
