@@ -45,6 +45,8 @@ Text liegt unterwegs von selbst über Flächen.
 
 Alles andere erscheint mit seiner eigenen CSS-`animation`. Beim Ausblenden läuft sie rückwärts, und wer mitten im Übergang zurückschaltet, kehrt ihn um. Auftritte deshalb immer mit CSS bauen, nicht mit JavaScript.
 
+Bewegt sich ein Teil mit `data-morph` dauerhaft, muss es während des Wechsels stillhalten, sonst springt es beim Umkehren: `:root:active-view-transition .mein-design .teil { animation-play-state: paused; }`.
+
 ## Hilfen
 
 Hilfen wie `h`, `esc`, `shrink`, `odo` und `vars` liegen in `/web/kit.js`. Gruppennamen immer mit `esc()` einsetzen. Als Vorlage eignet sich `bauchbinde/`.

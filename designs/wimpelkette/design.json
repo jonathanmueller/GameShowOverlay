@@ -1,0 +1,5 @@
+{
+  "name": "Wimpelkette",
+  "order": 3,
+  "templates": [{ "key": "unten", "name": "Unten" }, { "key": "oben", "name": "Oben" }]
+}
