@@ -127,7 +127,8 @@ export const PHONE = { width: 390, height: 844, mobile: true };
 
 export async function startBrowser(profile) {
   const port = await freePort();
-  const process_ = spawn(BROWSER, ["--headless=new", "--mute-audio", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: "ignore" });
+  // msWindowTabManagerPublic: sonst meldet Edge jede Seite auch unsichtbar bei Alt+Tab an, und der Eintrag bleibt für immer stehen.
+  const process_ = spawn(BROWSER, ["--headless=new", "--disable-features=msWindowTabManagerPublic", "--mute-audio", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: "ignore" });
   const ended = new Promise(ok => process_.once("exit", ok));
   const { webSocketDebuggerUrl } = await until(() => fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.json()), 15000, "Browser startet nicht");
   const main = await connect(webSocketDebuggerUrl), errors = [];

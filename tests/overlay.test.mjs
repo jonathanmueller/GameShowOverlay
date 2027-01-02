@@ -17,6 +17,8 @@ after(async () => { await browser.stop(); cleanup(data); });
 function tools() {
   const change = a => a.effect.pseudoElement?.startsWith("::view-transition");
   const moving = () => document.getAnimations().filter(a => a.effect.getComputedTiming().iterations !== Infinity && a.effect.pseudoElement !== "::view-transition");
+  /** Was endlos schwingt, steht für einen Vergleich überall am Anfang. */
+  const still = () => document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).forEach(a => a.currentTime = 0);
   // Nach freeze() wartet, was die Anzeige abspielen will, bis release(). So lässt sich der Augenblick des Umkehrens in Ruhe ansehen.
   let waiting = null;
   const play = Animation.prototype.play;
@@ -44,6 +46,7 @@ function tools() {
         const s = getComputedStyle(document.documentElement, `::view-transition-group(${n})`), m = new DOMMatrix(s.transform);
         return [n, box(m.e, m.f, parseFloat(s.width) * m.a, parseFloat(s.height) * m.d)];
       }));
+      still();
       return Object.fromEntries(qq(".layer [data-morph]").map((e, i) => { const r = e.getBoundingClientRect(); return [i + e.dataset.morph, box(r.x, r.y, r.width, r.height)]; }));
     },
     freeze(ms) { hold(ms); waiting = []; return places(); },
@@ -51,7 +54,7 @@ function tools() {
     release() { const all = waiting; waiting = null; all.forEach(a => a.play()); },
     /** Was man sieht, zum Vergleich mit einer frisch geladenen Seite. */
     sight() {
-      document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).forEach(a => a.currentTime = 0); // was endlos schwingt, überall gleich
+      still();
       // text… vergibt die Anzeige erst bei einem Wechsel, siehe claim() in overlay.js
       return qq(".layer").sort((a, b) => a.className < b.className ? -1 : 1).flatMap(l => [l.className, ...[...l.querySelectorAll('[data-morph]:not([data-morph^="text"])')].map(e => {
         const r = e.getBoundingClientRect();
