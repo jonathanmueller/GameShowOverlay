@@ -10,6 +10,8 @@ mod screens;
 mod server;
 mod show;
 mod store;
+#[cfg(windows)]
+mod win;
 
 use std::sync::Arc;
 use tauri::{Manager, RunEvent};

@@ -76,6 +76,12 @@ pub fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
         .background_color(Color(0x1c, 0x1c, 0x1e, 0xff))
         .additional_browser_args(crate::BROWSER_ARGS)
         .build()?;
+    #[cfg(windows)]
+    {
+        let window = _window.hwnd()?.0;
+        crate::win::not_in_alt_tab(window);
+        crate::win::round(window);
+    }
     // Sonst läge es unter der Anzeige, wenn es nur einen Bildschirm gibt.
     #[cfg(target_os = "macos")]
     {
